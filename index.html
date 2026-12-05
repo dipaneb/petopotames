@@ -36,6 +36,9 @@
     <label>Ton pseudo
       <input id="name" maxlength="14" autocomplete="off" placeholder="Hippo">
     </label>
+    <label>Niveau (solo / créer une partie)
+      <select id="level-pick"></select>
+    </label>
     <div class="row">
       <button id="btn-solo" class="big">🎮 Solo</button>
       <button id="btn-host" class="big primary">➕ Créer une partie</button>
@@ -53,6 +56,7 @@
         <li>Le gaz se recharge au sol. Les 🫘 haricots le remplissent d'un coup.</li>
         <li>Ton prout souffle les copains et les caisses. Un gros prout casse les murs fissurés.</li>
         <li>Boutons, portes, pics, acide… et tout le monde doit finir dans le bain de boue !</li>
+        <li>💨 Les ventilos te portent. 🔥 Péter sur une torche = SUPER PROUT.</li>
       </ul>
     </details>
   </div>
@@ -95,7 +99,8 @@
     <p id="win-summary"></p>
     <table id="win-table"></table>
     <p id="win-champ"></p>
-    <button id="w-again" class="big primary host-only">Rejouer</button>
+    <button id="w-next" class="big primary host-only">➡️ Niveau suivant</button>
+    <button id="w-again" class="big host-only">Rejouer</button>
     <p class="muted client-only">En attente de l'hôte…</p>
     <button id="w-quit" class="big">Quitter</button>
   </div>

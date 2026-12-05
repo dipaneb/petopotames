@@ -138,9 +138,17 @@ for (const p of [host, pc, phone]) await p.waitForSelector('#win:not(.hidden)', 
 assert(true, 'écran de victoire sur les 3 appareils');
 await phone.screenshot({ path: `${OUT}/6-victoire-tel.png` });
 await host.screenshot({ path: `${OUT}/6-victoire-hote.png` });
-await host.click('#w-again');
+await host.click('#w-next');
 await pc.waitForSelector('#win.hidden', { state: 'attached', timeout: 5000 });
-assert(true, 'rejouer : la victoire disparaît chez les clients');
+await pc.waitForFunction(() => window.__ptp.level.index === 1, null, { timeout: 5000 });
+await phone.waitForFunction(() => window.__ptp.level.index === 1, null, { timeout: 5000 });
+assert(true, 'niveau suivant : les clients passent au niveau 2');
+await sleep(1500);
+await phone.screenshot({ path: `${OUT}/7-niveau2-tel.png` });
+// Une torche du niveau 3 côté hôte → les clients voient bien le niveau 3
+await host.evaluate(() => window.__ptp.loadLevel(2));
+await pc.waitForFunction(() => window.__ptp.level.index === 2, null, { timeout: 5000 });
+assert(true, 'changement de niveau synchronisé (niveau 3)');
 
 // L'hôte quitte → les clients reviennent à l'accueil
 await host.click('#btn-menu');

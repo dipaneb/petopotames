@@ -2,13 +2,25 @@
 import { T } from './level.js';
 import { R, CRATE_H, COLORS, GAS_MAX } from './sim.js';
 
+const THEMES = {
+  meadow: { sky: ['#7fd3ff', '#d9f4ff'], cloud: 'rgba(255,255,255,0.85)', hill: 'rgba(150, 210, 140, 0.55)',
+    dirt: '#8a5a3b', dirt2: '#7a4e33', grass: '#5fbf3f', grass2: '#4aa52f', acid: '#7ee04f', acid2: '#b8ff8a' },
+  marsh: { sky: ['#ff9f7a', '#ffe1bd'], cloud: 'rgba(255,240,230,0.7)', hill: 'rgba(110, 140, 100, 0.5)',
+    dirt: '#6b5a3a', dirt2: '#5b4b2f', grass: '#7aa83a', grass2: '#5f8a2a', acid: '#8fae3c', acid2: '#c4dc6a' },
+  cave: { sky: ['#241b33', '#3d2f52'], cloud: null, hill: 'rgba(70, 55, 95, 0.6)',
+    dirt: '#5d5368', dirt2: '#4c4357', grass: '#7a6e8a', grass2: '#685d78', acid: '#7ee04f', acid2: '#b8ff8a' },
+  volcano: { sky: ['#ff6a3d', '#ffc58a'], cloud: 'rgba(90,70,70,0.45)', hill: 'rgba(120, 50, 40, 0.5)',
+    dirt: '#5a3a32', dirt2: '#4a2e28', grass: '#3d2a26', grass2: '#2e1f1c', acid: '#ff5a1f', acid2: '#ffc23d' },
+};
+const PLATE_COLS = ['#ff5d5d', '#4f7dff', '#ffb020', '#b05dff'];
+
 const WORDS = ['PROUT !', 'PRRRT', 'POUET', 'BRAAAP', 'FRRRT', 'PFIOU', 'BLORP'];
 
 export class Renderer {
   constructor(canvas, level) {
     this.cv = canvas;
     this.ctx = canvas.getContext('2d');
-    this.level = level;
+    this.setLevel(level);
     this.cam = { x: level.spawn.x, y: level.spawn.y, z: 1, init: false };
     this.parts = [];
     this.texts = [];
@@ -17,6 +29,15 @@ export class Renderer {
     this.doorAmt = {};
     this.resize();
   }
+
+  setLevel(level) {
+    this.level = level;
+    this.th = THEMES[level.theme] || THEMES.meadow;
+    this.cam = { x: level.spawn.x, y: level.spawn.y, z: 1, init: false };
+    this.parts = []; this.texts = []; this.doorAmt = {};
+  }
+
+  plateIdx(ch) { return this.level.plates.findIndex(p => p.id === ch || p.door === ch); }
 
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -61,6 +82,13 @@ export class Renderer {
         this.parts.push({ x: e.x + rnd(-15, 15), y: e.y + rnd(-15, 15), vx: rnd(-200, 200), vy: rnd(-300, 0), r: rnd(4, 8), gr: 0, life: 1, age: 0, col: [120, 85, 55], kind: 'rock' });
       }
       this.shake = 10;
+    } else if (e.t === 'fire') {
+      for (let i = 0; i < 26; i++) {
+        const a = Math.atan2(-e.dy, -e.dx) + rnd(-0.6, 0.6), sp = rnd(150, 450);
+        this.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(5, 10), gr: rnd(10, 20), life: rnd(0.4, 0.8), age: 0, col: Math.random() < 0.5 ? [255, 120, 30] : [255, 210, 60], kind: 'gas' });
+      }
+      this.texts.push({ x: e.x, y: e.y - 30, txt: 'SUPER PROUT 🔥', life: 1.2, age: 0, s: 22 });
+      this.shake = 14;
     } else if (e.t === 'cp') {
       this.texts.push({ x: e.x, y: e.y - 50, txt: 'Checkpoint !', life: 1.4, age: 0, s: 16 });
     }
@@ -111,6 +139,7 @@ export class Renderer {
 
     this.drawHills(view);
     this.drawTiles(world, snap, view, dt);
+    this.drawVents(view);
     this.drawSigns(view);
     this.drawItems(snap, world);
     for (const c of snap.c) this.drawCrate(c[0], c[1]);
@@ -126,10 +155,11 @@ export class Renderer {
   drawSky() {
     const ctx = this.ctx;
     const g = ctx.createLinearGradient(0, 0, 0, this.h);
-    g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#d9f4ff');
+    g.addColorStop(0, this.th.sky[0]); g.addColorStop(1, this.th.sky[1]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
+    if (!this.th.cloud) return;
     // nuages
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillStyle = this.th.cloud;
     for (let i = 0; i < 6; i++) {
       const x = ((i * 397 - this.cam.x * 0.1 + this.time * 8) % (this.w + 300) + this.w + 300) % (this.w + 300) - 150;
       const y = 40 + (i * 71) % (this.h * 0.4);
@@ -139,7 +169,7 @@ export class Renderer {
 
   drawHills(v) {
     const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(150, 210, 140, 0.55)';
+    ctx.fillStyle = this.th.hill;
     const base = this.level.h * T;
     ctx.beginPath();
     ctx.moveTo(v.x0, base);
@@ -154,19 +184,20 @@ export class Renderer {
     const ctx = this.ctx, L = this.level;
     const tx0 = Math.max(0, Math.floor(v.x0 / T)), tx1 = Math.min(L.w - 1, Math.floor(v.x1 / T));
     const ty0 = Math.max(0, Math.floor(v.y0 / T)), ty1 = Math.min(L.h - 1, Math.floor(v.y1 / T));
-    const solid = (x, y) => { const c = world.tile(x, y); return c === '#' || c === 'X'; };
+    const th = this.th;
+    const solid = (x, y) => { const c = world.tile(x, y); return c === '#' || c === 'X' || c === 'W'; };
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const ch = world.tile(x, y);
       const px = x * T, py = y * T;
       if (ch === '#') {
-        ctx.fillStyle = '#8a5a3b'; ctx.fillRect(px, py, T + 0.5, T + 0.5);
-        ctx.fillStyle = '#7a4e33';
+        ctx.fillStyle = th.dirt; ctx.fillRect(px, py, T + 0.5, T + 0.5);
+        ctx.fillStyle = th.dirt2;
         const hsh = (x * 73856093 ^ y * 19349663) >>> 0;
         ctx.fillRect(px + (hsh % 28) + 4, py + ((hsh >>> 5) % 28) + 4, 5, 4);
         ctx.fillRect(px + ((hsh >>> 9) % 28) + 4, py + ((hsh >>> 13) % 28) + 4, 4, 3);
         if (!solid(x, y - 1) && y > 0) {
-          ctx.fillStyle = '#5fbf3f'; ctx.fillRect(px, py, T + 0.5, 9);
-          ctx.fillStyle = '#4aa52f'; ctx.fillRect(px, py + 7, T + 0.5, 3);
+          ctx.fillStyle = th.grass; ctx.fillRect(px, py, T + 0.5, 9);
+          ctx.fillStyle = th.grass2; ctx.fillRect(px, py + 7, T + 0.5, 3);
         }
       } else if (ch === 'X') {
         ctx.fillStyle = '#9b7653'; ctx.fillRect(px, py, T, T);
@@ -186,11 +217,11 @@ export class Renderer {
         ctx.fillStyle = '#9aa4ad'; ctx.fillRect(px, py + T - 4, T, 4);
       } else if (ch === '~') {
         const top = world.tile(x, y - 1) !== '~';
-        ctx.fillStyle = '#7ee04f';
+        ctx.fillStyle = th.acid;
         const wave = top ? Math.sin(this.time * 3 + x) * 3 + 6 : 0;
         ctx.fillRect(px, py + wave, T + 0.5, T - wave + 0.5);
         if (top) {
-          ctx.fillStyle = '#b8ff8a';
+          ctx.fillStyle = th.acid2;
           ctx.fillRect(px, py + wave, T + 0.5, 4);
           const b = (this.time * 0.8 + x * 0.37) % 1;
           ctx.beginPath(); ctx.arc(px + 20 + Math.sin(x) * 10, py + 30 - b * 20, 3 * (1 - b) + 1, 0, 7); ctx.fill();
@@ -201,18 +232,31 @@ export class Renderer {
         const b = (this.time * 0.6 + x * 0.41) % 1;
         ctx.fillStyle = '#8f5f3a';
         ctx.beginPath(); ctx.arc(px + 20 + Math.sin(x * 3) * 10, py + 12 - b * 8, 4 * (1 - b) + 1, 0, 7); ctx.fill();
-      } else if (ch === 'a' || ch === 'b') {
-        const idx = ch === 'a' ? 0 : 1;
+      } else if (ch >= 'a' && ch <= 'd' && this.plateIdx(ch) >= 0) {
+        const idx = this.plateIdx(ch);
         const pressed = snap.p[idx];
-        const col = ch === 'a' ? '#ff5d5d' : '#4f7dff';
+        const col = PLATE_COLS[idx];
         ctx.fillStyle = '#555'; ctx.fillRect(px + 2, py + T - 6, T - 4, 6);
         ctx.fillStyle = col; ctx.fillRect(px + 5, py + T - (pressed ? 9 : 14), T - 10, pressed ? 3 : 8);
-      } else if (ch === 'A' || ch === 'B') {
+      } else if (ch === 'W') {
+        ctx.fillStyle = '#5c6470'; ctx.fillRect(px, py, T + 0.5, T + 0.5);
+        ctx.fillStyle = '#2d3238'; ctx.fillRect(px + 3, py + 3, T - 6, 12);
+        const a = this.time * 25 + x;
+        ctx.strokeStyle = '#9aa4ad'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(px + 20 + Math.cos(a) * 15, py + 9); ctx.lineTo(px + 20 - Math.cos(a) * 15, py + 9); ctx.stroke();
+      } else if (ch === 'F') {
+        ctx.fillStyle = '#6b4a2b'; ctx.fillRect(px + 17, py + 16, 6, T - 16);
+        ctx.fillStyle = '#3d2a18'; ctx.fillRect(px + 13, py + 12, 14, 6);
+        const fl = Math.sin(this.time * 20 + x) * 2;
+        ctx.fillStyle = 'rgba(255,200,60,0.35)'; ctx.beginPath(); ctx.arc(px + 20, py + 6, 22 + fl, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.ellipse(px + 20, py + 4, 7 + fl * 0.5, 11 + fl, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.ellipse(px + 20, py + 7, 3.5, 6, 0, 0, 7); ctx.fill();
+      } else if (ch >= 'A' && ch <= 'D' && this.plateIdx(ch) >= 0) {
         const open = world.doorOpen(ch);
         const a = this.doorAmt[x + ',' + y] ?? (open ? 1 : 0);
         const na = a + ((open ? 1 : 0) - a) * Math.min(1, dt * 8);
         this.doorAmt[x + ',' + y] = na;
-        const col = ch === 'A' ? '#ff5d5d' : '#4f7dff';
+        const col = PLATE_COLS[this.plateIdx(ch)];
         const hgt = T * (1 - na);
         if (hgt > 1) {
           ctx.fillStyle = '#6d6f78'; ctx.fillRect(px + 6, py, T - 12, hgt);
@@ -221,6 +265,23 @@ export class Renderer {
         }
         ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(px + 4, py, 2, T); ctx.fillRect(px + T - 6, py, 2, T);
       }
+    }
+  }
+
+  drawVents(v) {
+    const ctx = this.ctx;
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+    for (const vt of this.level.vents || []) {
+      if (vt.x1 < v.x0 || vt.x0 > v.x1) continue;
+      const hgt = vt.bot - vt.top;
+      for (let i = 0; i < 7; i++) {
+        const k = ((this.time * 0.9 + i / 7) % 1);
+        const y = vt.bot - k * hgt;
+        const x = vt.x0 + 8 + ((i * 37) % (vt.x1 - vt.x0 - 16)) + Math.sin(this.time * 4 + i) * 3;
+        ctx.globalAlpha = Math.sin(k * Math.PI);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 22); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -274,7 +335,7 @@ export class Renderer {
       ctx.restore();
     });
     // panneau d'arrivée
-    const ex = 120.5 * T, ey = 20 * T;
+    const ex = L.exit.x, ey = L.exit.y;
     ctx.fillStyle = '#5b4632'; ctx.fillRect(ex - 2, ey - 70, 4, 70);
     ctx.fillStyle = '#fff';
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {

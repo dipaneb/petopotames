@@ -78,6 +78,7 @@ export class Sfx {
     n.connect(lp); lp.connect(g); g.connect(this.master); n.start(t); n.stop(t + dur);
   }
 
+  fire() { this.noiseHit(0.6, 1800, 0.5); this.tone('sawtooth', 220, 60, 0.5, 0.2); }
   dry() { this.tone('sine', 700, 250, 0.18, 0.12); }
   bean() { this.tone('sine', 300, 900, 0.15, 0.25); this.tone('sine', 500, 1300, 0.12, 0.15, 0.08); }
   melon() { [523, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.2, i * 0.07)); }

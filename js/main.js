@@ -1,4 +1,5 @@
-import { buildLevel1, T } from './level.js';
+import { T } from './level.js';
+import { LEVELS, LEVEL_NAMES } from './levels.js';
 import { Sim, COLORS } from './sim.js';
 import { Renderer, unpackHippo } from './render.js';
 import { Controls } from './input.js';
@@ -6,7 +7,7 @@ import { Sfx } from './audio.js';
 import { Host, Client } from './net.js';
 
 const $ = id => document.getElementById(id);
-const level = buildLevel1();
+let level = LEVELS[0]();
 const canvas = $('game');
 const renderer = new Renderer(canvas, level);
 const controls = new Controls($('touch'));
@@ -90,6 +91,7 @@ function renderLobby() {
 
 // ---------- Accueil
 $('name').value = localStorage.getItem('ptp-name') || '';
+$('level-pick').innerHTML = LEVEL_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
 const qs = new URLSearchParams(location.search);
 if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase().slice(0, 4); }
 
@@ -205,6 +207,24 @@ function startJoin() {
 }
 
 // ---------- Partie
+function loadLevel(idx) {
+  G.levelIdx = idx;
+  level = LEVELS[idx]();
+  renderer.setLevel(level);
+  G.world = new World();
+  G.snaps = []; G.current = null;
+  G.winShown = false;
+  if (G.phase === 'game') show(null);
+  if (G.role !== 'client') {
+    G.sim = new Sim(level);
+    for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
+    G.current = G.sim.snapshot();
+    G.world.apply(G.current);
+  }
+  $('w-next').classList.toggle('hidden', idx >= LEVELS.length - 1);
+  toast('Niveau ' + LEVEL_NAMES[idx], 2500);
+}
+
 function beginGame() {
   G.phase = 'game';
   G.paused = false; G.winShown = false;
@@ -213,12 +233,7 @@ function beginGame() {
   $('hud').classList.remove('hidden');
   $('hud-code').classList.toggle('hidden', G.role === 'solo');
   controls.enabled = true;
-  if (G.role !== 'client') {
-    G.sim = new Sim(level);
-    for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
-    G.current = G.sim.snapshot();
-    G.world.apply(G.current);
-  }
+  if (G.role !== 'client') loadLevel(+$('level-pick').value || 0);
   if (controls.touchMode) {
     requestFullscreen();
     checkOrientation();
@@ -229,6 +244,7 @@ function beginGame() {
 
 function onState(msg) {
   const s = msg.s;
+  if ((s.lv || 0) !== level.index) loadLevel(s.lv || 0);
   G.snaps.push({ t: performance.now(), s });
   if (G.snaps.length > 30) G.snaps.shift();
   G.world.apply(s);
@@ -251,6 +267,7 @@ function playEvent(e) {
     case 'die': sfx.die(); break;
     case 'cp': sfx.checkpoint(); break;
     case 'break': sfx.breakWall(); break;
+    case 'fire': sfx.fire(); break;
     case 'door': sfx.door(); break;
     case 'plate': sfx.plate(); break;
     case 'win': sfx.win(); break;
@@ -368,6 +385,7 @@ $('m-respawn').onclick = () => {
 };
 $('m-restart').onclick = () => restart();
 $('w-again').onclick = () => restart();
+$('w-next').onclick = () => nextLevel();
 $('m-full').onclick = () => { requestFullscreen(); show(null); };
 $('m-quit').onclick = () => leave();
 $('w-quit').onclick = () => leave();
@@ -376,6 +394,12 @@ $('btn-sound').onclick = () => {
   $('btn-sound').textContent = sfx.toggleMute() ? '🔇' : '🔊';
 };
 $('btn-sound').textContent = sfx.muted ? '🔇' : '🔊';
+
+function nextLevel() {
+  if (G.role === 'client' || !G.sim || G.levelIdx >= LEVELS.length - 1) return;
+  loadLevel(G.levelIdx + 1);
+  show(null);
+}
 
 function restart() {
   if (G.role === 'client' || !G.sim) return;
@@ -426,4 +450,4 @@ document.addEventListener('keydown', e => {
 });
 
 // Pour les tests automatisés
-window.__ptp = { G, level, T };
+window.__ptp = { G, get level() { return level; }, T, loadLevel };

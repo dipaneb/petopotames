@@ -62,6 +62,8 @@ export function buildLevel1() {
     name: 'La Grande Traversée',
     w: W, h: H, tiles,
     spawn: { x: 3 * T, y: 20 * T },
+    exit: { x: 120.5 * T, y: 20 * T },
+    vents: [], torches: [], theme: 'meadow',
     checkpoints: [c(3, 20), c(37, 17), c(78, 20)],
     beans: [c(21, 17), c(46, 10), c(91, 19), c(40, 17)],
     melons: [c(29, 10), c(46, 3), c(115, 14)],

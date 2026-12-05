@@ -10,7 +10,9 @@ const FART_MIN = 360, FART_MAX = 920, CHARGE_TIME = 0.9;
 export const GAS_MAX = 100;
 const COST_MIN = 18, COST_VAR = 32;
 const GROUND_REGEN = 35;
-const MAXV = 1100;
+const MAXV = 1500;
+const TORCH_BOOST = 1.7;
+const VENT_ACC = 2800;
 const SUB = 3;
 export const COLORS = ['#ff8fb1', '#6ec6ff', '#8be07a', '#ffc857'];
 
@@ -104,9 +106,9 @@ export class Sim {
     return this.grid[y][x];
   }
   isSolidCh(ch) {
-    if (ch === '#' || ch === 'X') return true;
-    if (ch === 'A' || ch === 'B') return !this.doors[ch].open;
-    return false;
+    if (ch === '#' || ch === 'X' || ch === 'W') return true;
+    const d = this.doors[ch];
+    return d ? !d.open : false;
   }
 
   // ---------- Boucle
@@ -116,6 +118,16 @@ export class Sim {
     this.time += dt;
     for (const h of this.hippos) this.controlHippo(h, dt);
     for (const b of this.bodies()) { b.vy += G * dt; b.grounded = false; b.support = null; }
+    // Ventilos : courant d'air ascendant, qui faiblit en haut de la colonne
+    for (const v of this.level.vents || []) {
+      for (const b of this.bodies()) {
+        if (b.x < v.x0 || b.x > v.x1 || b.y > v.bot || b.y < v.top - 20) continue;
+        const f = Math.max(0, Math.min(1, (b.y - v.top) / 60));
+        b.vy -= VENT_ACC * f * dt;
+        if (b.vy < -520) b.vy = -520;
+        b.vy *= Math.exp(-1.5 * dt);
+      }
+    }
     for (const c of this.crates) {
       if (c.groundedPrev) c.vx *= Math.exp(-7 * dt);
     }
@@ -188,7 +200,13 @@ export class Sim {
     if (h.gas < COST_MIN) return;
     h.gas = Math.max(0, h.gas - cost);
     const dx = h.aimX, dy = h.aimY;
-    const imp = FART_MIN + (FART_MAX - FART_MIN) * c;
+    let imp = FART_MIN + (FART_MAX - FART_MIN) * c;
+    const bx0 = h.x - dx * R * 1.1, by0 = h.y - dy * R * 1.1;
+    const torch = (this.level.torches || []).find(t => Math.hypot(t.x - bx0, t.y - by0) < 62);
+    if (torch) {
+      imp *= TORCH_BOOST;
+      this.events.push({ t: 'fire', x: torch.x, y: torch.y, dx, dy });
+    }
     const proj = h.vx * dx + h.vy * dy;
     if (proj < 0) { h.vx -= dx * proj; h.vy -= dy * proj; }
     h.vx += dx * imp; h.vy += dy * imp;
@@ -436,6 +454,7 @@ export class Sim {
   snapshot() {
     const r1 = v => Math.round(v * 10) / 10;
     return {
+      lv: this.level.index || 0,
       g: this.gen,
       k: this.tick,
       tm: Math.round(this.time * 10) / 10,

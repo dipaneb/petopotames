@@ -7,7 +7,7 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node --test tests/sim.test.mjs",
+    "test": "node --test tests/sim.test.mjs tests/levels.test.mjs",
     "serve": "node tests/serve.mjs",
     "e2e": "node tests/e2e.mjs tests/shots"
   },

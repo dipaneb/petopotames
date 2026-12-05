@@ -11,6 +11,14 @@ des hippos se propulsent… en pétant.
 L'hôte fait tourner la partie dans son navigateur. Les autres s'y connectent en pair-à-pair (WebRTC via PeerJS).
 Il n'y a aucun serveur à héberger. L'hôte doit garder l'écran allumé et la page ouverte.
 
+## Niveaux
+1. **La Grande Traversée** : tutoriel (prouts, gaz, caisse, mur fissuré, pics, bouton lourd).
+2. **Le Marais Venteux** : 💨 ventilos qui te portent, nénuphars au-dessus de l'eau toxique, ascenseur à caisse (on souffle la caisse sur le bouton).
+3. **La Grotte aux Torches** : 🔥 péter sur une torche donne un SUPER PROUT (×1,7), murs et sol fissurés, bouton lourd à 2 caisses, fosse à pics en turbo.
+4. **Le Volcan Final** : ventilos au-dessus de la lave, tout le reste combiné.
+
+Le niveau se choisit sur l'accueil. Après une victoire, l'hôte peut passer au niveau suivant.
+
 ## Contrôles
 | | Tactile | Clavier | Manette |
 |---|---|---|---|
@@ -36,12 +44,12 @@ Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en We
 
 ```bash
 npm install
-npm test            # tests de la physique (node --test)
+npm test            # physique + faisabilité de chaque passage des niveaux
 npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
 npm run e2e         # test multijoueur bout-en-bout (Playwright, 4 navigateurs)
 ```
 Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/?peerhost=127.0.0.1&peerport=9000`.
 Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
 
-Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau), `js/render.js` (dessin),
+Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau 1), `js/levels.js` (niveaux 2-4), `js/render.js` (dessin),
 `js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface).

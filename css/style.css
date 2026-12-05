@@ -24,7 +24,7 @@ h2 { margin: 0; font-size: 24px; }
 .logo { white-space: nowrap; }
 .tag { margin: 0; font-size: 15px; }
 label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 14px; }
-input {
+select, input {
   font: inherit; font-size: 18px; padding: 10px 12px; border-radius: 12px; border: 3px solid #5a3a1e;
   background: #fff; color: #3b2412; -webkit-user-select: text; user-select: text; min-width: 0;
 }
