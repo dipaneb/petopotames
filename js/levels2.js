@@ -305,7 +305,6 @@ export function buildLevel12() {
     spawn: c(3, 20), exit: { x: 113.5 * T, y: 20 * T },
     checkpoints: [c(3, 20), c(43, 13), c(79, 11), c(107, 20)],
     beans: [c(22, 13), c(30, 12), c(39, 11), c(48, 11), c(56, 12), c(65, 10), c(75, 11), c(84, 10), c(93, 12), c(101, 14)],
-    goldBeans: [c(8, 17)],
     melons: [c(43, 9), c(70, 9), c(97, 11)],
     signs: [
       sign(6, 16, '🌲 Saute de tronc en tronc'),
