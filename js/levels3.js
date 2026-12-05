@@ -204,7 +204,7 @@ export function buildLevel20() {
   const b = builder(100, 30);
   b.fill(0, 27, 14, 29, '#');
   // Mur trop haut : il faut retenir son prout pour gonfler
-  b.fill(15, 9, 18, 29, '#');
+  b.fill(15, 12, 18, 29, '#');
   b.fill(19, 27, 98, 29, '#');
   // La caisse à ballon : souffle dessus pour gonfler, elle monte !
   b.fill(36, 0, 62, 8, '#');

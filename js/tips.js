@@ -9,8 +9,8 @@ export const TIPS = {
   gas: '⛽ Ta jauge de gaz (la barre sous ton pseudo) baisse ! Elle se remplit quand tu es au sol… ou d\'un coup avec un 🫘 haricot.',
   dry: '😮‍💨 Pfff… plus assez de gaz ! Pose-toi au sol pour recharger.',
   chain: '🚀 Bien vu : en l\'air tu peux re-péter ! Enchaîne les prouts tant qu\'il reste du gaz ⛽.',
-  inflate: '🎈 Tu retiens ton prout : tu gonfles et tu flottes ! Lâche PROUT avant de clignoter rouge…',
-  pop: '💥 PLOF ! Prout trop retenu… Quand tu clignotes rouge, LÂCHE !',
+  inflate: '🎈 Tu retiens ton prout : tu gonfles et tu flottes ! Plus tu rougis, plus ça urge : lâche avant le PLOF !',
+  pop: '💥 PLOF ! Prout trop retenu… Quand tu deviens tout rouge et que tu trembles, LÂCHE !',
   die: '🚩 Pas grave : tu repars au dernier drapeau vert (checkpoint).',
   cp: '🚩 Checkpoint ! Si tu tombes, tu repars d\'ici.',
   // Objets

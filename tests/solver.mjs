@@ -84,6 +84,16 @@ export function act(s, h, a) {
     s.setInput('p', { ax: 0, ay: 0, fp, fr });
     for (let i = 0; i < delay * 60; i++) { s.step(DT); if (h.dead) return null; }
     s.setInput('p', { ax: steer, ay: 0, fp, fr });
+  } else if (a[0] === 'kdouble') {
+    // Clavier : deux prouts rapprochés en se dirigeant entre les deux avec ← / →
+    const [, ax1, hold1, t2, ax2, hold2, steer] = a;
+    for (const [ax, hold, after] of [[ax1, hold1, t2], [ax2, hold2, 0]]) {
+      s.setInput('p', { ax, ay: -1, fp: ++fp, fr });
+      for (let i = 0; i < hold * 60; i++) s.step(DT);
+      s.setInput('p', { ax, ay: -1, fp, fr: ++fr }); s.step(DT);
+      s.setInput('p', { ax: steer, ay: 0, fp, fr });
+      for (let i = 0; i < after * 60; i++) { s.step(DT); if (h.dead) return null; }
+    }
   } else if (a[0] === 'wait') {
     for (let i = 0; i < a[1] * 60; i++) { s.step(DT); if (h.dead) return null; }
   } else {
@@ -112,6 +122,7 @@ function actions({ doubles = true, waits = false, swim = false, triples = false,
   if (swim) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const d of [0.5, 1.2]) out.push(['swim', ax, ay, d]);
   for (const [ax, ay] of AIMS) for (const hold of HOLDS) out.push(['fart', ax, ay, hold]);
   // au clavier, l'angle intermédiaire s'obtient en se dirigeant en l'air après le prout
+  if (KEYS && doubles) for (const ax1 of [-1, 0, 1]) for (const ax2 of [-1, 0, 1]) for (const steer of [-1, 1]) for (const hold1 of [0.5, 0.9]) for (const t2 of [0.1, 0.3]) for (const hold2 of [0.3, 0.6]) out.push(['kdouble', ax1, hold1, t2, ax2, hold2, steer]);
   if (KEYS) for (const ax of [-1, 0, 1]) for (const steer of [-1, 1]) if (steer !== ax) for (const hold of [0.5, 1]) for (const delay of [0, 0.25]) out.push(['fsteer', ax, -1, hold, steer, delay]);
   if (doubles) for (const ax of (KEYS ? [-1, 0, 1] : [-0.5, 0, 0.5])) for (const ax2 of (KEYS ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1])) out.push(['fart', ax, -1, 0.6, [ax2, -1, 0.6]]);
   if (puff) for (const ax of (KEYS ? [0, 1, -1] : [0, 0.5, 1, -0.5, -1])) for (const secs of [2.6, 3.4, 4.2]) out.push(['puff', ax, secs]);

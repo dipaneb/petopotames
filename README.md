@@ -69,11 +69,13 @@ Pour rejouer n'importe quel niveau d'aventure autrement : 🌙 gravité lune, �
 ## Contrôles
 | | Tactile | Clavier | Manette |
 |---|---|---|---|
-| Marcher / viser | joystick (moitié gauche de l'écran) | flèches / ZQSD / WASD | stick gauche |
+| Marcher / viser | joystick (moitié gauche de l'écran) | flèches / ZQSD / WASD | stick gauche ou croix |
 | Prout | bouton PROUT (moitié droite) | Espace / J / K / Entrée / Maj | A / B / X / Y / RB / RT |
-| Menu | ☰ | Échap | — |
+| Menu | ☰ | Échap | Start / Select |
 
 Maintenir le bouton PROUT charge un plus gros prout. Il part dans la direction visée, et sans direction il part vers le haut.
+Au clavier, on vise dans 8 directions (↑+→ = diagonale) ; pour un angle intermédiaire, on se dirige en l'air avec ← → ou on enchaîne un 2e prout.
+Si on lâche la direction juste avant PROUT (moins de 0,15 s), la visée est gardée.
 
 ## 💬 Aide en jeu
 - **❓ Comment jouer** (accueil, salon et menu) : commandes, prouts, objets, zones, modificateurs et La Descente.
@@ -113,8 +115,9 @@ Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en We
 npm install
 npm test            # physique, mécaniques, faisabilité, explications (panneaux, bulles), course de bots sur la rivière
 npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
-npm run e2e         # tests multijoueur bout-en-bout des deux jeux (Playwright)
+npm run e2e         # tests bout-en-bout des deux jeux + contrôles clavier / tactile / manette (Playwright)
 npm run solve       # solveur automatique : vérifie que chaque niveau d'aventure se termine
+npm run solve:keys  # pareil, mais seulement avec ce qu'on peut faire au clavier (8 directions)
 ```
 Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/?peerhost=127.0.0.1&peerport=9000`.
 Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
