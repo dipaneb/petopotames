@@ -1,14 +1,14 @@
-import { T } from './level.js?v=8';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=8';
-import { RiverSim } from './river/sim.js?v=8';
-import { RiverRenderer } from './river/render.js?v=8';
-import { Sim, MOD_IDS } from './sim.js?v=8';
-import { Renderer, unpackHippo } from './render.js?v=8';
-import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=8';
-import { Controls } from './input.js?v=8';
-import { Sfx, FART_STYLES } from './audio.js?v=8';
-import { Host, Client, VERSION } from './net.js?v=8';
-import { Tips } from './tips.js?v=8';
+import { T } from './level.js?v=9';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=9';
+import { RiverSim } from './river/sim.js?v=9';
+import { RiverRenderer } from './river/render.js?v=9';
+import { Sim, MOD_IDS } from './sim.js?v=9';
+import { Renderer, unpackHippo } from './render.js?v=9';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=9';
+import { Controls } from './input.js?v=9';
+import { Sfx, FART_STYLES } from './audio.js?v=9';
+import { Host, Client, VERSION, netReady } from './net.js?v=9';
+import { Tips } from './tips.js?v=9';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -165,6 +165,22 @@ function myName() {
   localStorage.setItem('ptp-name', n);
   return n;
 }
+// L'adresse de la page suit toujours la partie en cours (?room=CODE), et l'oublie quand on la quitte
+function setRoomUrl(code) {
+  try {
+    const u = new URL(location.href);
+    if (code) u.searchParams.set('room', code); else u.searchParams.delete('room');
+    u.searchParams.delete('maj');
+    if (u.href !== location.href) history.replaceState(null, '', u.href);
+  } catch (e) { /* */ }
+}
+// Recharge la page en contournant le cache (nouvelle version du jeu), en gardant le code de la partie
+function reloadFresh(code) {
+  const u = new URL(location.href);
+  if (code) u.searchParams.set('room', code);
+  u.searchParams.set('maj', Date.now().toString(36));
+  location.replace(u.href);
+}
 function shareUrl(code) {
   const u = new URL(location.href);
   for (const k of [...u.searchParams.keys()]) if (!/^peer/.test(k)) u.searchParams.delete(k);
@@ -216,7 +232,17 @@ $('level-pick').value = savedPick !== null && LEVELS[+savedPick] ? savedPick : S
 $('level-pick').onchange = () => localStorage.setItem('ptp-pick', $('level-pick').value);
 $('name').addEventListener('change', () => { myName(); sendPrefs(); });
 const qs = new URLSearchParams(location.search);
-if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase().slice(0, 4); }
+if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }
+if (qs.get('maj')) {
+  $('home-err').textContent = qs.get('room') ? '✅ Jeu mis à jour ! Clique sur « Rejoindre ».' : '✅ Jeu mis à jour !';
+  setRoomUrl(qs.get('room') || null);
+}
+// Une version plus récente est en ligne alors que cette page vient du cache ? On recharge tout de suite.
+if (!qs.get('peerhost') && typeof fetch !== 'undefined') {
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => {
+    if (+j.v > VERSION && G.phase === 'home' && !qs.get('maj')) reloadFresh(qs.get('room'));
+  }).catch(() => { /* hors ligne */ });
+}
 
 $('btn-solo').onclick = () => { sfx.unlock(); startSolo(); };
 $('btn-host').onclick = () => { sfx.unlock(); startHost(); };
@@ -265,6 +291,7 @@ function hostHandlers() {
   return {
     onOpen: code => {
       G.code = code;
+      setRoomUrl(code);
       $('lobby-code').textContent = code;
       $('hud-code').textContent = 'Code : ' + code;
       renderLobby();
@@ -307,6 +334,18 @@ function hostHandlers() {
       } else if (msg.t === 'leave') G.net.kick(id);
       else if (msg.t === 'moved') onMovedAway(msg.to);
     },
+    // Inscription du code auprès du serveur perdue / retrouvée (les joueurs présents continuent de jouer)
+    onSignal: ok => {
+      if (G.role !== 'host') return;
+      if (ok) toast('✅ Connexion au serveur retrouvée : on peut de nouveau rejoindre ta partie.', 3500);
+      else toast('⚠️ Connexion au serveur perdue : personne ne peut rejoindre pour l\'instant… reconnexion en cours.', 5000);
+    },
+    // Quelqu'un a trouvé la partie mais n'arrive pas à s'y connecter
+    onBlocked: () => toast('⚠️ Un joueur essaie de te rejoindre mais vos réseaux bloquent la connexion directe (voir « Comment jouer »).', 6000),
+    onVersion: v => {
+      if (v > VERSION) toast('⚠️ Un joueur a une version plus récente du jeu : recharge la page puis recrée la partie.', 6000);
+      else toast('⚠️ Un joueur a une ancienne version du jeu : il doit recharger sa page.', 5000);
+    },
     onError: err => {
       console.error(err);
       if (G.phase === 'lobby' && !G.code) {
@@ -317,8 +356,10 @@ function hostHandlers() {
   };
 }
 
-function startHost() {
+async function startHost() {
   if (typeof Peer === 'undefined') { $('home-err').textContent = 'PeerJS non chargé.'; return; }
+  if (G.phase !== 'home') return;
+  await netReady;
   G.role = 'host'; G.myId = 'host'; G.hostId = 'host'; G.code = null; G.mods = savedMods();
   G.roster = [me()];
   G.samples = { host: prefs.sample };
@@ -363,6 +404,7 @@ function clientHandlers() {
       G.myId = msg.id; G.roster = msg.roster; G.code = msg.code; G.hostId = msg.host; G.pick = msg.pick || 0; G.mods = cleanMods(msg.mods);
       G.migrating = false; G.lastMsgAt = performance.now();
       setWait(null);
+      setRoomUrl(msg.code);
       $('lobby-code').textContent = msg.code || '····';
       $('hud-code').textContent = 'Code : ' + (msg.code || '');
       if (prefs.snd === 'custom' && prefs.sample) G.net.send({ t: 'sample', d: prefs.sample });
@@ -377,7 +419,13 @@ function clientHandlers() {
       else if (msg.t === 'sample') G.samples[msg.id] = msg.d;
       else if (msg.t === 'bk') G.backup = msg;
     },
-    onClose: reason => {
+    onClose: (reason, info = {}) => {
+      if (info.old && G.phase === 'home') {   // c'est MA version qui est dépassée : on se met à jour tout seul
+        $('home-err').textContent = '🔄 Nouvelle version du jeu : mise à jour…';
+        G.net = null; G.role = null;
+        setTimeout(() => reloadFresh($('code').value), 1200);
+        return;
+      }
       if (G.phase === 'home') $('home-err').textContent = reason;
       leave(reason);
     },
@@ -385,11 +433,14 @@ function clientHandlers() {
   };
 }
 
-function startJoin() {
+async function startJoin() {
   const code = $('code').value.trim().toUpperCase();
   if (code.length !== 4) { $('home-err').textContent = 'Le code fait 4 lettres.'; return; }
   if (typeof Peer === 'undefined') { $('home-err').textContent = 'PeerJS non chargé.'; return; }
+  if (G.net) return;   // déjà en train de rejoindre
   $('home-err').textContent = 'Connexion…';
+  await netReady;
+  if (G.net) return;
   G.role = 'client'; G.samples = {};
   document.body.classList.add('client');
   G.net = new Client(code, clientHandlers());
@@ -789,6 +840,7 @@ function leave(reason) {
   $('hud').classList.add('hidden');
   $('rotate').classList.add('hidden');
   show('home');
+  setRoomUrl(null);
   $('home-err').textContent = reason || '';
   if (reason) toast(reason, 4000);
 }

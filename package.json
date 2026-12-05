@@ -7,9 +7,9 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node --test tests/sim.test.mjs tests/levels.test.mjs tests/river.test.mjs tests/levels2.test.mjs tests/mechanics.test.mjs tests/tips.test.mjs",
+    "test": "node --test tests/sim.test.mjs tests/levels.test.mjs tests/river.test.mjs tests/levels2.test.mjs tests/mechanics.test.mjs tests/tips.test.mjs tests/net.test.mjs",
     "serve": "node tests/serve.mjs",
-    "e2e": "node tests/e2e.mjs tests/shots && node tests/e2e-river.mjs tests/shots && node tests/e2e-controls.mjs tests/shots",
+    "e2e": "node tests/e2e.mjs tests/shots && node tests/e2e-river.mjs tests/shots && node tests/e2e-controls.mjs tests/shots && node tests/e2e-net.mjs",
     "solve": "node tests/solver.mjs 0 4 5 6 7 8 9 10 11 12 13 14 15 17 18 19 20 21 22 23",
     "solve:keys": "KEYS=1 NODES=6000 node tests/solver.mjs 0 4 5 6 7 8 9 10 11 12 13 14 15 17 18 19 20 21 22 23"
   },

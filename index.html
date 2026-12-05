@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pétopotames</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦛</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -128,7 +128,12 @@
     </ul>
 
     <h3>🤝 En ligne</h3>
-    <ul><li>Jusqu'à 4 joueurs avec un code. Si l'hôte s'en va, un autre joueur reprend la partie.</li></ul>
+    <ul>
+      <li>Jusqu'à 4 joueurs avec un code. Si l'hôte s'en va, un autre joueur reprend la partie.</li>
+      <li><b>Impossible de rejoindre ?</b> Vos appareils se connectent directement entre eux, et certains réseaux (box stricte, wifi public, pare-feu) le bloquent.
+        Essayez qu'<b>un autre joueur crée la partie</b>, ou passez un appareil en <b>4G/5G</b>.</li>
+      <li>« Version ancienne » : rechargez la page (le jeu se met à jour tout seul la plupart du temps).</li>
+    </ul>
 
     <div class="row">
       <button id="h-reset" class="big">💬 Revoir les bulles d'aide</button>
@@ -238,6 +243,6 @@
 <div id="toast"></div>
 
 <script src="js/vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=8"></script>
+<script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>

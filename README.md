@@ -115,12 +115,19 @@ Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en We
 npm install
 npm test            # physique, mécaniques, faisabilité, explications (panneaux, bulles), course de bots sur la rivière
 npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
-npm run e2e         # tests bout-en-bout des deux jeux + contrôles clavier / tactile / manette (Playwright)
+npm run e2e         # tests bout-en-bout des deux jeux + contrôles + réseau (versions, coupures, connexion bloquée) (Playwright)
 npm run solve       # solveur automatique : vérifie que chaque niveau d'aventure se termine
 npm run solve:keys  # pareil, mais seulement avec ce qu'on peut faire au clavier (8 directions)
 ```
 Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/?peerhost=127.0.0.1&peerport=9000`.
 Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
+
+**Relais TURN.** Quand deux appareils ne peuvent pas se connecter directement (box stricte, wifi public, pare-feu),
+le jeu passe par un relais. Celui de PeerJS est utilisé par défaut mais il est souvent saturé : pour un relais fiable,
+renseigner `js/turn.js` (par exemple avec un compte gratuit Open Relay de metered.ca).
+
+**Mise à jour.** À chaque nouvelle version : incrémenter `VERSION` dans `js/net.js`, les `?v=` des imports et `version.json`
+(`npm test` vérifie qu'ils sont d'accord). Les pages restées en cache se rechargent toutes seules.
 
 Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau 1), `js/levels.js` (niveaux 2-4 + liste), `js/levels2.js` (niveaux 5-14), `js/levels3.js` (niveaux 15-24), `js/skins.js` (couleurs, accessoires), `js/render.js` (dessin),
 `js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface), `js/tips.js` (bulles d'aide), `js/river/` (La Descente).

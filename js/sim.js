@@ -1,6 +1,6 @@
 // Simulation physique du jeu (tourne chez l'hôte, et en solo).
 // Aucun accès au DOM : testable sous Node.
-import { T } from './level.js?v=8';
+import { T } from './level.js?v=9';
 
 export const R = 17;            // rayon d'un hippo normal
 export const CRATE_H = 19;      // demi-taille d'une caisse
@@ -26,7 +26,7 @@ const AIR_TIME = 10;            // secondes sous l'eau avant de manquer d'air
 const FIRE_TIME = 10;
 const AIM_GRACE = 0.15;         // on lâche la direction juste avant PROUT : la visée est gardée un court instant           // piment : prouts de feu pendant 10 s
 const SUB = 3;
-export { COLORS } from './skins.js?v=8';
+export { COLORS } from './skins.js?v=9';
 
 // Tailles : rayon, poids sur les boutons, masse (pour les chocs et le souffle)
 export const SIZES = {
