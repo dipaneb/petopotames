@@ -1,6 +1,7 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
 import { T, buildLevel1 } from './level.js';
+import { buildRiver } from './river/sim.js';
 
 function builder(W, H) {
   const g = [];
@@ -182,5 +183,6 @@ export function buildLevel4() {
   };
 }
 
-export const LEVELS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4].map((f, i) => () => ({ ...f(), index: i }));
-export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '3. La Grotte aux Torches', '4. Le Volcan Final'];
+export const LEVELS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildRiver].map((f, i) => () => ({ ...f(), index: i }));
+export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '3. La Grotte aux Torches', '4. Le Volcan Final', 'La Rivière Folle'];
+export const RIVER_START = 4;

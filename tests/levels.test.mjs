@@ -33,7 +33,7 @@ function findJumps(lv, start, ok, { secs = 2.5, setup, steer = 0 } = {}) {
 const report = (name, w) => { console.log(`  ${name}: ${w.length} combinaisons OK`); assert.ok(w.length >= 3, name + ' trop dur / impossible'); };
 
 test('tous les niveaux sont rectangulaires', () => {
-  for (const L of LEVELS.map(f => f())) {
+  for (const L of LEVELS.map(f => f()).filter(L => L.tiles)) {
     for (const r of L.tiles) assert.equal(r.length, L.w, L.name);
     assert.equal(L.tiles.length, L.h, L.name);
   }

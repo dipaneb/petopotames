@@ -1,5 +1,7 @@
 import { T } from './level.js';
-import { LEVELS, LEVEL_NAMES } from './levels.js';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js';
+import { RiverSim } from './river/sim.js';
+import { RiverRenderer } from './river/render.js';
 import { Sim, COLORS } from './sim.js';
 import { Renderer, unpackHippo } from './render.js';
 import { Controls } from './input.js';
@@ -8,8 +10,11 @@ import { Host, Client } from './net.js';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
+const isRiver = () => level.kind === 'river';
 const canvas = $('game');
-const renderer = new Renderer(canvas, level);
+const platRenderer = new Renderer(canvas, level);
+const riverRenderer = new RiverRenderer(canvas, LEVELS[RIVER_START]());
+let renderer = platRenderer;
 const controls = new Controls($('touch'));
 const sfx = new Sfx();
 const DT = 1 / 60;
@@ -91,7 +96,11 @@ function renderLobby() {
 
 // ---------- Accueil
 $('name').value = localStorage.getItem('ptp-name') || '';
-$('level-pick').innerHTML = LEVEL_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+$('level-pick').innerHTML =
+  `<optgroup label="🏞️ La Descente (course sur bouées)">${LEVEL_NAMES.slice(RIVER_START).map((n, i) => `<option value="${i + RIVER_START}">${n}</option>`).join('')}</optgroup>` +
+  `<optgroup label="🧗 L'Aventure (plateformes coop)">${LEVEL_NAMES.slice(0, RIVER_START).map((n, i) => `<option value="${i}">${n}</option>`).join('')}</optgroup>`;
+$('level-pick').value = localStorage.getItem('ptp-level') || String(RIVER_START);
+$('level-pick').onchange = () => localStorage.setItem('ptp-level', $('level-pick').value);
 const qs = new URLSearchParams(location.search);
 if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase().slice(0, 4); }
 
@@ -207,22 +216,25 @@ function startJoin() {
 }
 
 // ---------- Partie
+function hasNext(idx) { return idx + 1 < LEVELS.length && (idx + 1 < RIVER_START) === (idx < RIVER_START); }
+
 function loadLevel(idx) {
   G.levelIdx = idx;
   level = LEVELS[idx]();
+  renderer = isRiver() ? riverRenderer : platRenderer;
   renderer.setLevel(level);
   G.world = new World();
   G.snaps = []; G.current = null;
   G.winShown = false;
   if (G.phase === 'game') show(null);
   if (G.role !== 'client') {
-    G.sim = new Sim(level);
+    G.sim = isRiver() ? new RiverSim(level) : new Sim(level);
     for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
     G.current = G.sim.snapshot();
-    G.world.apply(G.current);
+    if (!isRiver()) G.world.apply(G.current);
   }
-  $('w-next').classList.toggle('hidden', idx >= LEVELS.length - 1);
-  toast('Niveau ' + LEVEL_NAMES[idx], 2500);
+  $('w-next').classList.toggle('hidden', !hasNext(idx));
+  toast(isRiver() ? '🏞️ ' + LEVEL_NAMES[idx] : 'Niveau ' + LEVEL_NAMES[idx], 2500);
 }
 
 function beginGame() {
@@ -247,7 +259,7 @@ function onState(msg) {
   if ((s.lv || 0) !== level.index) loadLevel(s.lv || 0);
   G.snaps.push({ t: performance.now(), s });
   if (G.snaps.length > 30) G.snaps.shift();
-  G.world.apply(s);
+  if (!isRiver()) G.world.apply(s);
   for (const e of msg.ev || []) playEvent(e);
 }
 
@@ -293,7 +305,8 @@ function interpolated() {
     r[1] = ha[1] + (hb[1] - ha[1]) * k; r[2] = ha[2] + (hb[2] - ha[2]) * k;
     return r;
   });
-  out.c = b.s.c.map((cb, j) => {
+  if (b.s.br && a.s.br) out.br = b.s.br.map((bb, j) => { const ba = a.s.br[j]; return ba ? [ba[0] + (bb[0] - ba[0]) * k, ba[1] + (bb[1] - ba[1]) * k] : bb; });
+  if (b.s.c) out.c = b.s.c.map((cb, j) => {
     const ca = a.s.c[j];
     return ca ? [ca[0] + (cb[0] - ca[0]) * k, ca[1] + (cb[1] - ca[1]) * k] : cb;
   });
@@ -337,7 +350,7 @@ function frame(now) {
     }
     if (steps >= 6) G.acc = 0;
     G.current = G.sim.snapshot();
-    G.world.apply(G.current);
+    if (!isRiver()) G.world.apply(G.current);
   } else if (G.role === 'client') {
     const s = interpolated();
     if (s) G.current = s;
@@ -363,6 +376,8 @@ requestAnimationFrame(frame);
 
 function showWin(w) {
   G.winShown = true;
+  if (w.kind === 'race') return showRace(w);
+  $('win-title').textContent = '🎉 Tout le monde est dans la boue !';
   $('win-summary').textContent = `Temps : ${fmtTime(w.time)} — Melons dorés : ${w.melons}/${w.total}`;
   const rows = w.stats.map(st => {
     const p = G.roster.find(p => p.id === st.id);
@@ -372,6 +387,23 @@ function showWin(w) {
   $('win-table').innerHTML = `<tr><th>Hippo</th><th>💨 Prouts</th><th>💀 Chutes</th><th>🍈</th></tr>${rows}`;
   const champ = [...w.stats].sort((a, b) => b.farts - a.farts)[0];
   $('win-champ').textContent = champ ? `🏆 Champion du prout : ${champ.name} (${champ.farts} prouts)` : '';
+  show('win');
+}
+
+function showRace(w) {
+  const medal = ['', '🥇', '🥈', '🥉', '4e'];
+  $('win-title').textContent = `🏁 ${w.stats[0] ? w.stats[0].name : ''} gagne la course !`;
+  $('win-summary').textContent = `Melons dorés ramassés : ${w.melons}/${w.total}`;
+  const rows = w.stats.map(st => {
+    const p = G.roster.find(p => p.id === st.id);
+    const col = p ? COLORS[p.color] : '#ccc';
+    return `<tr><td>${medal[st.place] || st.place}</td><td><span class="dot" style="display:inline-block;vertical-align:middle;background:${col}"></span> ${esc(st.name)}</td><td>${st.time !== null ? fmtTime(st.time) : '—'}</td><td>${st.farts}</td><td>${st.bites}</td><td>${st.bumps}</td></tr>`;
+  }).join('');
+  $('win-table').innerHTML = `<tr><th></th><th>Hippo</th><th>⏱</th><th>💨</th><th>🐊</th><th>💥</th></tr>${rows}`;
+  const champ = [...w.stats].sort((a, b) => b.farts - a.farts)[0];
+  const croc = [...w.stats].sort((a, b) => b.bites - a.bites)[0];
+  $('win-champ').innerHTML = (champ ? `🏆 Champion du prout : ${esc(champ.name)} (${champ.farts})` : '') +
+    (croc && croc.bites ? `<br>🐊 Croquettes préférées : ${esc(croc.name)} (${croc.bites} morsure${croc.bites > 1 ? "s" : ""})` : '');
   show('win');
 }
 
@@ -396,7 +428,7 @@ $('btn-sound').onclick = () => {
 $('btn-sound').textContent = sfx.muted ? '🔇' : '🔊';
 
 function nextLevel() {
-  if (G.role === 'client' || !G.sim || G.levelIdx >= LEVELS.length - 1) return;
+  if (G.role === 'client' || !G.sim || !hasNext(G.levelIdx)) return;
   loadLevel(G.levelIdx + 1);
   show(null);
 }
@@ -441,8 +473,8 @@ async function keepAwake() {
   try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { /* */ }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && G.phase === 'game') keepAwake(); });
-window.addEventListener('resize', () => { renderer.resize(); checkOrientation(); });
-window.addEventListener('orientationchange', () => setTimeout(() => { renderer.resize(); checkOrientation(); }, 200));
+window.addEventListener('resize', () => { platRenderer.resize(); riverRenderer.resize(); checkOrientation(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { platRenderer.resize(); riverRenderer.resize(); checkOrientation(); }, 200));
 document.addEventListener('touchstart', () => sfx.unlock(), { passive: true });
 document.addEventListener('keydown', e => {
   sfx.unlock();

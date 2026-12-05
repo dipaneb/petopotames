@@ -7,9 +7,9 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node --test tests/sim.test.mjs tests/levels.test.mjs",
+    "test": "node --test tests/sim.test.mjs tests/levels.test.mjs tests/river.test.mjs",
     "serve": "node tests/serve.mjs",
-    "e2e": "node tests/e2e.mjs tests/shots"
+    "e2e": "node tests/e2e.mjs tests/shots && node tests/e2e-river.mjs tests/shots"
   },
   "license": "ISC",
   "dependencies": {

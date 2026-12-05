@@ -29,6 +29,7 @@ console.log('Accueil');
 await host.goto(BASE + '?' + Q);
 await host.screenshot({ path: `${OUT}/0-accueil.png` });
 await host.fill('#name', 'Bob');
+await host.selectOption('#level-pick', '0');
 await host.click('#btn-host');
 await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('lobby-code').textContent), null, { timeout: 10000 });
 const code = await host.textContent('#lobby-code');

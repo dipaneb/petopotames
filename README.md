@@ -1,6 +1,6 @@
 # Pétopotames 🦛💨
 
-Jeu de plateforme coop (1 à 4 joueurs) **en ligne, jouable sur téléphone, tablette et PC** :
+Deux jeux (1 à 4 joueurs) **en ligne, jouable sur téléphone, tablette et PC** :
 des hippos se propulsent… en pétant.
 
 ## Jouer
@@ -11,7 +11,14 @@ des hippos se propulsent… en pétant.
 L'hôte fait tourner la partie dans son navigateur. Les autres s'y connectent en pair-à-pair (WebRTC via PeerJS).
 Il n'y a aucun serveur à héberger. L'hôte doit garder l'écran allumé et la page ouverte.
 
-## Niveaux
+## 🏞️ La Descente (course sur bouées)
+Vue de dessus : chacun sur sa bouée, on descend une rivière en course.
+- **Prout** = tu fonces dans la direction visée (maintiens pour charger). Le gaz se recharge tout seul, les 🫘 le remplissent.
+- **Le souffle** envoie les autres valser (dans les rochers, de préférence). Les bouées rebondissent entre elles.
+- **Courant** (plus fort au milieu), **rapides**, **cascades** (on décolle !), **tourbillons**, **rochers**, une **île**, des **tonneaux** et des **crocos** 🐊 qui mordent et te renvoient en arrière.
+- Classement en direct, mini-carte, 25 s pour les retardataires après le premier arrivé, puis les résultats (podium, prouts, morsures, chocs).
+
+## 🧗 L'Aventure (plateformes coop) : niveaux
 1. **La Grande Traversée** : tutoriel (prouts, gaz, caisse, mur fissuré, pics, bouton lourd).
 2. **Le Marais Venteux** : 💨 ventilos qui te portent, nénuphars au-dessus de l'eau toxique, ascenseur à caisse (on souffle la caisse sur le bouton).
 3. **La Grotte aux Torches** : 🔥 péter sur une torche donne un SUPER PROUT (×1,7), murs et sol fissurés, bouton lourd à 2 caisses, fosse à pics en turbo.
@@ -44,12 +51,12 @@ Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en We
 
 ```bash
 npm install
-npm test            # physique + faisabilité de chaque passage des niveaux
+npm test            # physique, faisabilité des niveaux, course de bots sur la rivière
 npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
-npm run e2e         # test multijoueur bout-en-bout (Playwright, 4 navigateurs)
+npm run e2e         # tests multijoueur bout-en-bout des deux jeux (Playwright)
 ```
 Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/?peerhost=127.0.0.1&peerport=9000`.
 Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
 
 Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau 1), `js/levels.js` (niveaux 2-4), `js/render.js` (dessin),
-`js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface).
+`js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface), `js/river/` (La Descente).

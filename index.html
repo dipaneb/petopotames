@@ -32,11 +32,11 @@
 <section id="home" class="screen">
   <div class="card">
     <h1>Pétopotames <span class="logo">🦛💨</span></h1>
-    <p class="tag">Des hippos. Des haricots. Des prouts propulseurs. Jusqu'à 4 en coop !</p>
+    <p class="tag">Des hippos. Des haricots. Des prouts propulseurs. Jusqu'à 4 joueurs !</p>
     <label>Ton pseudo
       <input id="name" maxlength="14" autocomplete="off" placeholder="Hippo">
     </label>
-    <label>Niveau (solo / créer une partie)
+    <label>Jeu et niveau
       <select id="level-pick"></select>
     </label>
     <div class="row">
@@ -56,6 +56,7 @@
         <li>Le gaz se recharge au sol. Les 🫘 haricots le remplissent d'un coup.</li>
         <li>Ton prout souffle les copains et les caisses. Un gros prout casse les murs fissurés.</li>
         <li>Boutons, portes, pics, acide… et tout le monde doit finir dans le bain de boue !</li>
+        <li><b>La Descente</b> : course sur bouées ! Pète pour foncer, souffle les autres dans les rochers, évite les crocos 🐊 et les tourbillons.</li>
         <li>💨 Les ventilos te portent. 🔥 Péter sur une torche = SUPER PROUT.</li>
       </ul>
     </details>
@@ -95,7 +96,7 @@
 <!-- Victoire -->
 <section id="win" class="screen hidden">
   <div class="card">
-    <h2>🎉 Tout le monde est dans la boue !</h2>
+    <h2 id="win-title">🎉 Tout le monde est dans la boue !</h2>
     <p id="win-summary"></p>
     <table id="win-table"></table>
     <p id="win-champ"></p>
