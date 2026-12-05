@@ -1,12 +1,14 @@
 // Outils pour dessiner les niveaux de plateformes.
-import { T } from './level.js?v=6';
+import { T } from './level.js?v=7';
 
 export function builder(W, H) {
   const g = [];
   for (let y = 0; y < H; y++) g.push(new Array(W).fill('.'));
-  const vents = [], movers = [];
+  const vents = [], movers = [], zones = [];
   const B = {
-    g, vents, movers,
+    g, vents, movers, zones,
+    // Zone spéciale (en cases) : 'moon' gravité faible, 'flip' gravité inversée, 'water' eau (on nage, attention à l'air)
+    zone(kind, tx0, ty0, tx1, ty1) { zones.push({ kind, x0: tx0 * T, y0: ty0 * T, x1: (tx1 + 1) * T, y1: (ty1 + 1) * T }); },
     fill(x0, y0, x1, y1, c) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = c; },
     set(x, y, c) { g[y][x] = c; },
     // Ventilo posé en (x0..x1, y) qui souffle sur h cases au-dessus

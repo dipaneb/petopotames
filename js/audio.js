@@ -237,6 +237,13 @@ export class Sfx {
   spring() { this.tone('sine', 200, 900, 0.18, 0.25); }
   win(voice) { [523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.22, i * 0.13)); setTimeout(() => this.fart(1, 0.8, voice), 900); }
   join() { this.tone('sine', 440, 880, 0.15, 0.15); }
+  boom() { this.noiseHit(0.9, 400, 0.8); this.tone('sine', 110, 30, 0.8, 0.5); }
+  roar() { this.tone('sawtooth', 160, 70, 1.1, 0.3); this.tone('sawtooth', 120, 55, 1.1, 0.25, 0.05); this.noiseHit(0.8, 700, 0.3); }
+  inflate() { this.tone('sine', 200, 520, 1.4, 0.12); }
+  potion(k) { if (k === 'mini') this.tone('sine', 400, 1600, 0.35, 0.2); else if (k === 'mega') this.tone('square', 300, 70, 0.5, 0.15); else this.tone('triangle', 300, 600, 0.3, 0.18); }
+  gold() { [784, 988, 1175, 1568].forEach((f, i) => this.tone('triangle', f, f * 1.01, 0.22, 0.2, i * 0.06)); }
+  bubble() { this.tone('sine', 300, 900, 0.08, 0.12); }
+  whoosh() { this.noiseHit(0.7, 1200, 0.2); }
 }
 
 // ---------- Compression μ-law 8 bits (un son de 2,5 s ≈ 53 Ko en base64)

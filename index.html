@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pétopotames</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦛</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -115,6 +115,10 @@
       <select id="lobby-level"></select>
     </label>
     <p class="client-only lobby-level-name" id="lobby-level-name"></p>
+    <div class="mods-box">
+      <p class="small"><b>🎲 Modificateurs</b> <span class="muted">(L'Aventure, choisis par l'hôte)</span></p>
+      <div id="lobby-mods" class="chips"></div>
+    </div>
     <p id="lobby-status" class="muted"></p>
     <div class="row">
       <button id="btn-leave" class="big">Quitter</button>
@@ -134,6 +138,10 @@
     <div class="row host-only">
       <select id="m-level"></select>
       <button id="m-go" class="big narrow">Aller</button>
+    </div>
+    <div class="mods-box host-only">
+      <p class="small"><b>🎲 Modificateurs</b> <span class="muted">(relance le niveau)</span></p>
+      <div id="m-mods" class="chips"></div>
     </div>
     <button id="m-settings" class="big">🎨 Personnaliser</button>
     <button id="m-full" class="big">Plein écran</button>
@@ -160,6 +168,6 @@
 <div id="toast"></div>
 
 <script src="js/vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>

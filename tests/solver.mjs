@@ -36,6 +36,8 @@ export function settle(s, h, maxSecs) {
     else if (air > 3 && h.inp.ax) s.setInput('p', { ...h.inp, ax: 0 });
     // flotter immobile dans un ventilo compte comme une position
     if (!h.groundedPrev && Math.abs(h.vy) < 40 && Math.abs(h.vx) < 30 && (s.level.vents || []).some(v => h.x > v.x0 && h.x < v.x1 && h.y < v.bot && h.y > v.top - 40)) { if (++calm > 40) return true; continue; }
+    // dans l'eau : flotter calmement compte aussi
+    if (h.zone === 'water' && Math.abs(h.vy) < 100 && Math.abs(h.vx) < 40) { if (++calm > 30) return true; continue; }
     const [vx, vy] = relV(h);
     if (h.groundedPrev && Math.abs(vy) < 5 && Math.abs(vx) < 30) { if (++calm > 6) return true; } else calm = 0;
   }
@@ -49,15 +51,36 @@ export function act(s, h, a) {
     s.setInput('p', { ax: a[1], ay: 0, fp, fr });
     for (let i = 0; i < a[2] * 60; i++) { s.step(DT); if (h.dead) return null; }
     s.setInput('p', { ax: 0, ay: 0, fp, fr });
+  } else if (a[0] === 'swim') {
+    s.setInput('p', { ax: a[1], ay: a[2], fp, fr });
+    for (let i = 0; i < a[3] * 60; i++) { s.step(DT); if (h.dead) return null; }
+    s.setInput('p', { ax: 0, ay: 0, fp, fr });
+  } else if (a[0] === 'chain') {
+    // prouts enchaînés : on recharge pendant la montée
+    const [, ax, n, hold] = a;
+    for (let k = 0; k < n; k++) {
+      s.setInput('p', { ax, ay: -1, fp: ++fp, fr });
+      for (let i = 0; i < hold * 60; i++) s.step(DT);
+      s.setInput('p', { ax, ay: -1, fp, fr: ++fr }); s.step(DT);
+      if (h.dead) return null;
+    }
+    s.setInput('p', { ax: Math.sign(ax), ay: 0, fp, fr });
+  } else if (a[0] === 'puff') {
+    // retenir son prout : on gonfle, on dérive, puis on lâche
+    const [, ax, secs] = a;
+    s.setInput('p', { ax, ay: -1, fp: ++fp, fr });
+    for (let i = 0; i < secs * 60; i++) { s.step(DT); if (h.dead) return null; }
+    s.setInput('p', { ax, ay: -1, fp, fr: ++fr }); s.step(DT);
+    s.setInput('p', { ax: Math.sign(ax), ay: 0, fp, fr });
   } else if (a[0] === 'wait') {
     for (let i = 0; i < a[1] * 60; i++) { s.step(DT); if (h.dead) return null; }
   } else {
-    const [, ax, ay, hold, second] = a;
+    const [, ax, ay, hold, ...more] = a;
     s.setInput('p', { ax, ay, fp: ++fp, fr });
     for (let i = 0; i < hold * 60; i++) s.step(DT);
     s.setInput('p', { ax, ay, fp, fr: ++fr }); s.step(DT);
     s.setInput('p', { ax: Math.sign(ax), ay: 0, fp, fr });
-    if (second) {
+    for (const second of more) {
       for (let i = 0; i < 90 && h.vy < 0 && !h.dead; i++) s.step(DT);
       s.setInput('p', { ax: second[0], ay: second[1], fp: ++fp, fr });
       for (let i = 0; i < second[2] * 60; i++) s.step(DT);
@@ -71,11 +94,14 @@ export function act(s, h, a) {
   return h;
 }
 
-function actions({ doubles = true, waits = false }) {
+function actions({ doubles = true, waits = false, swim = false, triples = false, puff = false }) {
   const out = [['walk', -1, 0.12], ['walk', 1, 0.12], ['walk', -1, 0.35], ['walk', 1, 0.35], ['walk', -1, 1], ['walk', 1, 1]];
   if (waits) out.push(['wait', 0.7], ['wait', 1.5], ['wait', 3]);
+  if (swim) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const d of [0.5, 1.2]) out.push(['swim', ax, ay, d]);
   for (const [ax, ay] of AIMS) for (const hold of HOLDS) out.push(['fart', ax, ay, hold]);
   if (doubles) for (const ax of [-0.5, 0, 0.5]) for (const ax2 of [-1, -0.5, 0, 0.5, 1]) out.push(['fart', ax, -1, 0.6, [ax2, -1, 0.6]]);
+  if (puff) for (const ax of [0, 0.5, 1, -0.5, -1]) for (const secs of [2.6, 3.4, 4.2]) out.push(['puff', ax, secs]);
+  if (triples) for (const ax of [-0.6, -0.3, 0, 0.3, 0.6]) for (const n of [3, 4, 5]) for (const hold of [0.5, 0.9]) out.push(['chain', ax, n, hold]);
   return out;
 }
 
@@ -88,7 +114,7 @@ export function solve(idx, opts = {}) {
   settle(base, base.hippos[0], 2);
   const key = s => {
     const h = s.hippos[0];
-    return `${Math.floor(h.x / (T / 2))},${Math.floor(h.y / T)}|${Object.values(s.doors).map(d => d.open ? 1 : 0).join('')}${s.plates.map(p => p.latched ? 1 : 0).join('')}|${s.broken.length}`;
+    return `${Math.floor(h.x / (T / 2))},${Math.floor(h.y / T)}|${h.size}${h.gold ? 'g' : ''}${h.fire > 0 ? 'f' : ''}|${Object.values(s.doors).map(d => d.open ? 1 : 0).join('')}${s.plates.map(p => p.latched ? 1 : 0).join('')}|${s.broken.length}`;
   };
   const seen = new Map([[key(base), []]]);
   const queue = [{ st: base.save(), path: [] }];
@@ -99,8 +125,9 @@ export function solve(idx, opts = {}) {
     for (const a of acts) {
       const s = Sim.load(L, node.st);
       const h = s.hippos[0];
-      if (h.groundedPrev) h.gas = 100;     // on peut toujours attendre que le gaz remonte au sol
+      if (h.groundedPrev && !L.noRegen) h.gas = h.gold ? 200 : 100;     // on peut toujours attendre que le gaz remonte au sol
       const r = act(s, h, a);
+      if (r && r !== 'win' && opts.goal && opts.goal(s)) return { win: true, visited: seen.size, path: [...node.path, a] };
       if (r === 'win') return { win: true, visited: seen.size, path: [...node.path, a] };
       if (!r) continue;
       const k = key(s);
@@ -114,6 +141,7 @@ export function solve(idx, opts = {}) {
 
 export function farthest(r) {
   const pts = [...r.seen.keys()].map(k => k.split('|')[0].split(',').map(Number)).map(([x, y]) => [x / 2, y]);
+  if (process.env.VERT) { const my = Math.min(...pts.map(p => p[1])); return `y=${my}`; }
   const mx = Math.max(...pts.map(p => p[0]));
   return `x=${mx} (y=${[...new Set(pts.filter(p => p[0] === mx).map(p => p[1]))].join('/')})`;
 }
@@ -124,7 +152,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const i of ids) {
     const t0 = Date.now();
     const L = LEVELS[i]();
-    const r = solve(i, { maxNodes: +(process.env.NODES || 1500), waits: !!(L.movers && L.movers.length) });
+    if (L.crates.some(c => c.balloon)) {
+      // Les Ballons : le mur (en gonflant) puis la fin ; la caisse à ballon est vérifiée dans tests/mechanics.test.mjs
+      const a = solve(i, { maxNodes: 400, puff: true, goal: s => s.hippos[0].x > 19 * T && s.hippos[0].groundedPrev });
+      const b = solve(i, { maxNodes: 800, waits: true, prepare: s => { const h = s.hippos[0]; h.x = 47.5 * T; h.y = 16.5 * T; s.cp = 2; s.plates[0].latched = true; } });
+      console.log(`${i} ${L.name}: mur ${a.win ? 'OK' : 'BLOQUÉ'}, fin ${b.win ? 'OK' : 'BLOQUÉ'} (caisse : voir tests/mechanics) (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+      continue;
+    }
+    const r = solve(i, { maxNodes: +(process.env.NODES || 1500), waits: !!((L.movers && L.movers.length) || L.chilis || L.crates.some(c => c.balloon)), swim: !!(L.zones && L.zones.some(z => z.kind === 'water')), triples: !!L.goldBeans, puff: L.crates.some(c => c.balloon) });
     console.log(`${i} ${L.name}: ${r.win ? 'OK en ' + r.path.length + ' actions' : 'BLOQUÉ — le plus loin : ' + farthest(r)} (${r.visited} situations, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   }
 }

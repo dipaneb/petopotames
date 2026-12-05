@@ -14,8 +14,8 @@ const tp = (h, cx, cy) => { h.x = cx * T + T / 2; h.y = cy * T + T / 2; h.vx = h
 const walk = (s, ax, secs, id = 'p0') => { const h = s.hippos.find(h => h.id === id); s.setInput(id, { ...h.inp, ax, ay: 0 }); run(s, secs); s.setInput(id, { ...h.inp, ax: 0 }); };
 const P = h => `x=${(h.x / T).toFixed(1)} y=${(h.y / T).toFixed(1)}`;
 
-test('14 niveaux d\'aventure + 4 rivières, tous bien formés', () => {
-  assert.equal(RIVER_START, 14);
+test('24 niveaux d\'aventure + 4 rivières, tous bien formés', () => {
+  assert.equal(RIVER_START, 24);
   assert.equal(LEVEL_NAMES.length, LEVELS.length);
   for (let i = 0; i < RIVER_START; i++) {
     const L = LEVELS[i]();
@@ -25,7 +25,7 @@ test('14 niveaux d\'aventure + 4 rivières, tous bien formés', () => {
     assert.ok(L.tiles.join('').includes('E'), L.name + ' : pas de boue');
     // checkpoints, haricots et melons hors des murs
     const s = new Sim(L);
-    for (const p of [...L.checkpoints, ...L.beans, ...L.melons]) {
+    for (const p of [...L.checkpoints, ...L.beans, ...L.melons, ...(L.goldBeans || []), ...(L.chilis || []), ...(L.potions || [])]) {
       const ch = s.tileAt(Math.floor(p.x / T), Math.floor(p.y / T));
       assert.ok(!s.isSolidCh(ch), `${L.name} : objet dans un mur en ${(p.x / T) | 0},${(p.y / T) | 0}`);
     }

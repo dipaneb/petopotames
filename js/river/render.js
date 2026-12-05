@@ -1,5 +1,5 @@
 // Rendu vue de dessus de "La Descente".
-import { HR, centerY, widthAt, speedAt, crocY, unpackRiverHippo, GAS_MAX, gateCenter, geyserState } from './sim.js?v=6';
+import { HR, centerY, widthAt, speedAt, crocY, unpackRiverHippo, GAS_MAX, gateCenter, geyserState } from './sim.js?v=7';
 
 const THEMES = {
   river: { ground: '#6cbf4f', sand: '#e8d49a', water: '#3aa0d8', tree: ['#3f8f3a', '#4aa040'], barrel: 'wood' },
@@ -7,7 +7,7 @@ const THEMES = {
   jungle: { ground: '#2f8a3a', sand: '#7a5a34', water: '#2aa39a', tree: ['#1f6b2a', '#3f9a2f'], barrel: 'wood' },
   dam: { ground: '#9aa0a6', sand: '#6f757c', water: '#5a8fa8', tree: ['#5f7f4f', '#6f8f5a'], barrel: 'wood' },
 };
-import { colorOf, hatOf, drawHatTop } from '../skins.js?v=6';
+import { colorOf, hatOf, drawHatTop } from '../skins.js?v=7';
 
 const WORDS = ['PROUT !', 'PRRRT', 'POUET', 'BRAAAP', 'FRRRT', 'BLOUB'];
 const PLACES = ['', '1er', '2e', '3e', '4e'];

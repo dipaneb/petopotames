@@ -47,9 +47,24 @@ Vue de dessus : chacun sur sa bouée, on descend une rivière en course.
 12. **La Forêt des Pics** 🌲 : piliers et pics au plafond.
 13. **Les Glaçons Volants** ❄️ : glace + plateformes mobiles + champignons.
 14. **Le Grand Final du Prout** 🏆 : tout à la fois.
+15. **La Lune Molle** 🌙 : gravité lunaire, et le ✨ haricot doré pour grimper la falaise (puis ouvrir la porte aux copains).
+16. **Le Monde à l'Envers** 🙃 : zones de gravité inversée, on marche au plafond.
+17. **La Plongée** 🫧 : on nage sous l'eau, attention à l'air (poche d'air, bouton au fond).
+18. **Les Potions Magiques** 🧪 : mini (passe les grilles), méga (poids 2, écrase le sol fissuré), normal.
+19. **Boum !** 💥 : nuages de gaz, torches et piment 🌶️ pour faire sauter les murs renforcés.
+20. **Les Ballons** 🎈 : retenir son prout pour s'envoler, caisse à ballon à poser sur le bouton.
+21. **Chut ! L'Ours Dort** 🐻 : niveau discrétion, chaque prout fait du bruit.
+22. **La Tempête** 🌬️ : vent qui tourne toutes les 8 s, pas de recharge au sol.
+23. **Les Inséparables** 🔗 : toute l'équipe est attachée par une corde.
+24. **La Lave qui Monte** 🌋 : grimpe plus vite que la lave ! Si tu tombes, tu reviens sur un copain.
 
 Le niveau se choisit dans le salon (par l'hôte) ou dans le menu en cours de partie. Après une victoire, l'hôte peut passer au niveau suivant.
 Chaque bouton a sa couleur, la même que sa porte. Les flèches au bord de l'écran montrent où sont les copains hors champ.
+
+## 🎲 Modificateurs (dans le salon ou le menu, choisis par l'hôte)
+Pour rejouer n'importe quel niveau d'aventure autrement : 🌙 gravité lune, 🐭 tous mini, 🐘 tous méga
+(certains passages deviennent trop petits !), ♾️ gaz infini, 🧊 tout glisse, 🔗 attachés, 🌬️ vent,
+🎲 chaos (toutes les 9 s, un hippo au hasard devient mini, méga, ballon, cracheur de feu ou passe à l'envers).
 
 ## Contrôles
 | | Tactile | Clavier | Manette |
@@ -68,6 +83,17 @@ Maintenir le bouton PROUT charge un plus gros prout. Il part dans la direction v
 - On peut **monter sur les autres hippos**.
 - **Plateformes traversables** par le dessous (↓ pour descendre).
 - **Champignons** (rebond), **glace**, **plateformes mobiles**, **pics au plafond**.
+- **Retenir son prout** : maintiens le bouton après la pleine charge, ton hippo gonfle et s'envole doucement.
+  Lâche pour un méga prout… mais pas trop tard, sinon il explose (retour au checkpoint).
+- **Haricot doré** ✨ : jauge de gaz ×2. Un seul hippo peut l'avoir ; s'il tombe, le haricot revient.
+- **Nuages de gaz** : un gros prout laisse un nuage vert quelques secondes. Une torche ou un prout de feu
+  (🌶️ piment) le fait exploser : BOUM, ça propulse tout le monde et ça casse les **murs renforcés** (gris, 💥).
+- **Potions** 🧪 : bleue = mini (passe les grilles, pèse ½, se fait souffler loin), rouge = méga (pèse 2,
+  écrase le sol fissuré en retombant, trop gros pour les petits couloirs), verte = taille normale.
+- **Zones** : lune 🌙 (gravité faible), envers 🙃 (gravité inversée), eau 🫧 (on nage, jauge d'air).
+- **Caisses à ballon** 🎈 : souffle sur le ballon pour le gonfler, la caisse monte puis redescend en se dégonflant.
+- **Ours** 🐻 : les prouts font du bruit (plus il est gros et proche, plus c'est fort). Trop de bruit : GRAOU, retour au checkpoint.
+- **Vent** 🌬️, **pas de recharge au sol** ⛽, **corde** 🔗, **lave qui monte** 🌋.
 - **Dangers** : pics et acide. On réapparaît au dernier **checkpoint**, qui est partagé par l'équipe.
 - **Melons dorés** à collecter (3).
 - **Arrivée** : tous les hippos doivent être dans le bain de boue en même temps. L'écran de fin affiche les stats et le « Champion du prout ».
@@ -77,7 +103,7 @@ Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en We
 
 ```bash
 npm install
-npm test            # physique, faisabilité des niveaux, course de bots sur la rivière
+npm test            # physique, nouvelles mécaniques, faisabilité des niveaux, course de bots sur la rivière
 npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
 npm run e2e         # tests multijoueur bout-en-bout des deux jeux (Playwright)
 npm run solve       # solveur automatique : vérifie que chaque niveau d'aventure se termine
@@ -85,5 +111,5 @@ npm run solve       # solveur automatique : vérifie que chaque niveau d'aventur
 Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/?peerhost=127.0.0.1&peerport=9000`.
 Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
 
-Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau 1), `js/levels.js` (niveaux 2-4 + liste), `js/levels2.js` (niveaux 5-14), `js/skins.js` (couleurs, accessoires), `js/render.js` (dessin),
+Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau 1), `js/levels.js` (niveaux 2-4 + liste), `js/levels2.js` (niveaux 5-14), `js/levels3.js` (niveaux 15-24), `js/skins.js` (couleurs, accessoires), `js/render.js` (dessin),
 `js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface), `js/river/` (La Descente).

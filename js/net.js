@@ -3,7 +3,7 @@
 // Si l'hôte s'en va, un autre joueur reprend la partie (migration d'hôte) :
 // il garde son propre identifiant PeerJS et les autres s'y reconnectent.
 const PREFIX = 'petopotames-v1-';
-export const VERSION = 6;   // à incrémenter à chaque mise à jour (avec les ?v= des imports)
+export const VERSION = 7;   // à incrémenter à chaque mise à jour (avec les ?v= des imports)
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export function randomCode() {

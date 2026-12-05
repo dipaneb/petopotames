@@ -1,14 +1,14 @@
 // Niveaux 5 à 14 de L'Aventure.
 // Tuiles en plus : 'M' champignon (rebond)   'I' glace (ça glisse)
 // Plateformes mobiles : b.mover(...)
-import { T } from './level.js?v=6';
-import { builder, c, torches } from './lvlkit.js?v=6';
+import { T } from './level.js?v=7';
+import { builder, c, torches } from './lvlkit.js?v=7';
 
-const base = (b, o) => {
+export const base = (b, o) => {
   const tiles = b.done();
-  return { vents: b.vents, movers: b.movers, torches: torches(tiles), crates: [], plates: [], beans: [], melons: [], signs: [], ...o, tiles, w: b.g[0].length, h: b.g.length };
+  return { vents: b.vents, movers: b.movers, zones: b.zones, torches: torches(tiles), crates: [], plates: [], beans: [], melons: [], signs: [], ...o, tiles, w: b.g[0].length, h: b.g.length };
 };
-const sign = (x, y, text) => ({ ...c(x, y), text });
+export const sign = (x, y, text) => ({ ...c(x, y), text });
 
 // ---------------------------------------------------------------- 5. Les Champignons Sauteurs
 export function buildLevel5() {
@@ -139,6 +139,7 @@ export function buildLevel8() {
     spawn: c(4, 52), exit: { x: 5.5 * T, y: 10 * T },
     checkpoints: [c(4, 52), c(18, 40), c(40, 32), c(28, 20), c(14, 10)],
     beans: [c(20, 40), c(28, 36), c(34, 20), c(9, 33)],
+    goldBeans: [c(26, 19)],
     melons: [c(41, 26), c(4, 29), c(17, 6)],
     signs: [
       sign(6, 47, '💨 Monte, monte, monte !'),
@@ -223,6 +224,7 @@ export function buildLevel10() {
     spawn: c(3, 7), exit: { x: 84.5 * T, y: 23 * T },
     checkpoints: [c(3, 7), c(28, 15), c(57, 23), c(72, 23)],
     beans: [c(20, 7), c(33, 15), c(52, 15), c(60, 23), c(72, 23)],
+    chilis: [c(7, 7)],
     melons: [c(50, 4), c(5, 12), c(30, 21)],
     signs: [
       sign(7, 4, '🧱 Mur fissuré : GROS prout, fesses vers le mur'),
@@ -303,6 +305,7 @@ export function buildLevel12() {
     spawn: c(3, 20), exit: { x: 113.5 * T, y: 20 * T },
     checkpoints: [c(3, 20), c(43, 13), c(79, 11), c(107, 20)],
     beans: [c(22, 13), c(30, 12), c(39, 11), c(48, 11), c(56, 12), c(65, 10), c(75, 11), c(84, 10), c(93, 12), c(101, 14)],
+    goldBeans: [c(8, 17)],
     melons: [c(43, 9), c(70, 9), c(97, 11)],
     signs: [
       sign(6, 16, '🌲 Saute de tronc en tronc'),
@@ -383,6 +386,7 @@ export function buildLevel14() {
     spawn: c(3, 22), exit: { x: 143.5 * T, y: 19 * T },
     checkpoints: [c(3, 22), c(47, 15), c(62, 15), c(86, 13), c(110, 7), c(138, 19)],
     beans: [c(24, 15), c(32, 15), c(53, 15), c(66, 13), c(75, 13), c(87, 13), c(112, 7), c(126, 15)],
+    chilis: [c(12, 22)],
     melons: [c(28, 8), c(71, 11), c(105, 4)],
     crates: [c(47, 15)],
     plates: [{ id: 'a', door: 'A', weight: 1, latch: true }],

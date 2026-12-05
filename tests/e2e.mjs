@@ -166,6 +166,25 @@ await host.evaluate(() => window.__ptp.loadLevel(2));
 await pc.waitForFunction(() => window.__ptp.level.index === 2, null, { timeout: 5000 });
 assert(true, 'changement de niveau synchronisé (niveau 3)');
 
+// Modificateurs + nouvelles mécaniques (nuages de gaz) vus par les clients
+await host.evaluate(() => window.__ptp.loadLevel(18));
+await pc.waitForFunction(() => window.__ptp.level.index === 18, null, { timeout: 5000 });
+await host.click('#btn-menu');
+await host.click('#m-mods button[data-m="moon"]');
+await host.click('#m-resume');
+await pc.waitForFunction(() => window.__ptp.G.mods.moon && (window.__ptp.G.current.md || []).includes('moon'), null, { timeout: 5000 });
+assert(true, 'modificateur « gravité lune » : appliqué et reçu par les clients');
+await host.evaluate(() => { window.__ptp.G.sim.clouds.push({ x: 1000, y: 780, r: 60, t: 0, fuse: null }); });
+await phone.waitForFunction(() => (window.__ptp.G.current.cl || []).length > 0, null, { timeout: 5000 });
+assert(true, 'les nuages de gaz arrivent chez les clients');
+await sleep(500);
+await phone.screenshot({ path: `${OUT}/7b-boum-tel.png` });
+await host.click('#btn-menu');
+await host.click('#m-mods button[data-m="moon"]');
+await host.click('#m-resume');
+await host.evaluate(() => window.__ptp.loadLevel(2));
+await pc.waitForFunction(() => window.__ptp.level.index === 2 && !window.__ptp.G.mods.moon, null, { timeout: 5000 });
+
 // L'hôte quitte → Alice (arrivée en premier) reprend la partie, Zoé la rejoint, on continue
 await sleep(800);   // laisse passer une sauvegarde
 const before = await pc.evaluate(() => window.__ptp.G.current.h.map(h => h[1]));

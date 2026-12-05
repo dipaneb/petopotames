@@ -1,11 +1,12 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
-import { T, buildLevel1 } from './level.js?v=6';
-import { buildRiver } from './river/sim.js?v=6';
-import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=6';
+import { T, buildLevel1 } from './level.js?v=7';
+import { buildRiver } from './river/sim.js?v=7';
+import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=7';
 
-import { builder, c, torches } from './lvlkit.js?v=6';
-import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=6';
+import { builder, c, torches } from './lvlkit.js?v=7';
+import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=7';
+import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=7';
 
 // ---------------------------------------------------------------- Niveau 2
 export function buildLevel2() {
@@ -94,6 +95,7 @@ export function buildLevel3() {
     exit: { x: 103.5 * T, y: 22 * T },
     checkpoints: [c(3, 22), c(18, 8), c(44, 22), c(74, 22), c(94, 22)],
     beans: [c(32, 8), c(40, 8), c(55, 22), c(74, 21)],
+    chilis: [c(20, 8)],
     melons: [c(24, 5), c(58, 12), c(85, 14)],
     crates: [c(50, 22), c(57, 22)],
     plates: [{ id: 'b', door: 'B', weight: 2, latch: true }],
@@ -166,12 +168,15 @@ export function buildLevel4() {
 }
 
 const PLATFORM = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7, buildLevel8,
-  buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14];
+  buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14,
+  buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24];
 const RIVERS = [buildRiver, buildIce, buildJungle, buildDam];
 export const LEVELS = [...PLATFORM, ...RIVERS].map((f, i) => () => ({ movers: [], vents: [], torches: [], ...f(), index: i }));
 export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '3. La Grotte aux Torches', '4. Le Volcan',
   '5. Les Champignons Sauteurs 🍄', '6. La Banquise Glissante 🧊', '7. Le Chantier Mobile 🚧', '8. La Tour des Ventilos 💨',
   '9. La Mine aux Caisses 📦', '10. Le Labyrinthe Fissuré 🔥', '11. Le Pont des Copains 🤝', '12. La Forêt des Pics 🌲',
   '13. Les Glaçons Volants ❄️', '14. Le Grand Final du Prout 🏆',
+  '15. La Lune Molle 🌙', '16. Le Monde à l\'Envers 🙃', '17. La Plongée 🫧', '18. Les Potions Magiques 🧪', '19. Boum ! 💥',
+  '20. Les Ballons 🎈', '21. Chut ! L\'Ours Dort 🐻', '22. La Tempête 🌬️', '23. Les Inséparables 🔗', '24. La Lave qui Monte 🌋',
   '1. La Rivière Folle', '2. La Banquise ❄️', '3. La Jungle des Geysers 🌴', '4. Le Grand Barrage 🚧'];
 export const RIVER_START = PLATFORM.length;

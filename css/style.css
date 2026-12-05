@@ -127,3 +127,9 @@ button.narrow { flex: 0 0 auto !important; padding-left: 14px; padding-right: 14
   .big-preview { height: 100px; }
   .screen { align-items: flex-start; }
 }
+
+.mods-box { margin: 6px 0; text-align: left; }
+.mods-box p { margin: 0 0 4px; }
+.chips.ro button { pointer-events: none; }
+.chips.ro button:not(.sel) { display: none; }
+.chips.ro:empty::after, .chips.ro.none::after { content: 'Aucun'; font-size: 13px; opacity: 0.6; }

@@ -1,13 +1,13 @@
-import { T } from './level.js?v=6';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=6';
-import { RiverSim } from './river/sim.js?v=6';
-import { RiverRenderer } from './river/render.js?v=6';
-import { Sim } from './sim.js?v=6';
-import { Renderer, unpackHippo } from './render.js?v=6';
-import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=6';
-import { Controls } from './input.js?v=6';
-import { Sfx, FART_STYLES } from './audio.js?v=6';
-import { Host, Client, VERSION } from './net.js?v=6';
+import { T } from './level.js?v=7';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=7';
+import { RiverSim } from './river/sim.js?v=7';
+import { RiverRenderer } from './river/render.js?v=7';
+import { Sim, MOD_IDS } from './sim.js?v=7';
+import { Renderer, unpackHippo } from './render.js?v=7';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=7';
+import { Controls } from './input.js?v=7';
+import { Sfx, FART_STYLES } from './audio.js?v=7';
+import { Host, Client, VERSION } from './net.js?v=7';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -39,6 +39,46 @@ function applyPrefs() {
   controls.lefty = !!prefs.lefty;
 }
 applyPrefs();
+// Modificateurs de partie (choisis par l'hôte, pour L'Aventure)
+const MODS = [
+  { id: 'moon', name: '🌙 Gravité lune' }, { id: 'mini', name: '🐭 Tous mini' }, { id: 'mega', name: '🐘 Tous méga' },
+  { id: 'infgas', name: '♾️ Gaz infini' }, { id: 'ice', name: '🧊 Tout glisse' }, { id: 'rope', name: '🔗 Attachés' },
+  { id: 'wind', name: '🌬️ Vent' }, { id: 'chaos', name: '🎲 Chaos' },
+];
+function cleanMods(m) {
+  const o = {};
+  for (const k of MOD_IDS) if (m && m[k]) o[k] = true;
+  if (o.mini && o.mega) delete o.mega;
+  return o;
+}
+function renderMods() {
+  const ro = G.role === 'client';
+  const html = MODS.map(m => `<button data-m="${m.id}" class="${G.mods[m.id] ? 'sel' : ''}">${m.name}</button>`).join('');
+  for (const id of ['lobby-mods', 'm-mods']) {
+    const el = $(id);
+    el.innerHTML = html;
+    el.classList.toggle('ro', ro);
+    el.classList.toggle('none', ro && !Object.keys(G.mods).length);
+  }
+}
+function toggleMod(id, live) {
+  if (G.role === 'client') return;
+  const m = { ...G.mods, [id]: !G.mods[id] };
+  if (id === 'mini' && m.mini) m.mega = false;
+  if (id === 'mega' && m.mega) m.mini = false;
+  G.mods = cleanMods(m);
+  localStorage.setItem('ptp-mods', JSON.stringify(G.mods));
+  renderMods();
+  broadcastRoster();
+  if (live && G.sim && !isRiver()) {
+    G.sim.mods = { ...G.mods };
+    G.sim.reset();
+    G.winShown = false;
+    toast('🎲 Modificateurs appliqués : on recommence le niveau !');
+  }
+}
+$('lobby-mods').onclick = e => { const b = e.target.closest('button'); if (b) toggleMod(b.dataset.m, false); };
+$('m-mods').onclick = e => { const b = e.target.closest('button'); if (b) toggleMod(b.dataset.m, true); };
 const validHat = h => HATS.some(x => x.id === h) ? h : 'none';
 const validSnd = s => FART_STYLES.some(x => x.id === s) ? s : 'classic';
 function publicPrefs() { return { name: myName(), color: prefs.color, hat: prefs.hat, snd: prefs.snd }; }
@@ -71,6 +111,7 @@ const G = {
   roster: [],          // [{id, name, color, hat, snd}]
   samples: {},         // id -> son perso (base64)
   pick: 0,             // niveau choisi pour le lancement
+  mods: {},            // modificateurs de partie
   sim: null, net: null,
   snaps: [],           // client : tampon d'instantanés
   clockOff: null,      // client : décalage entre l'horloge locale et les ticks de l'hôte
@@ -144,6 +185,7 @@ function renderLobby() {
   $('lobby-level').value = String(G.pick);
   $('lobby-level-name').textContent = 'Niveau : ' + levelLabel(G.pick);
   $('btn-start').disabled = G.role === 'host' && !G.code;
+  renderMods();
 }
 
 // ---------- Accueil
@@ -166,8 +208,9 @@ $('code').addEventListener('input', e => { e.target.value = e.target.value.toUpp
 
 function me() { return { id: G.myId, ...publicPrefs(), color: COLORS[prefs.color] ? prefs.color : 0 }; }
 
+function savedMods() { try { return cleanMods(JSON.parse(localStorage.getItem('ptp-mods') || '{}')); } catch (e) { return {}; } }
 function startSolo() {
-  G.role = 'solo'; G.myId = 'host'; G.hostId = 'host';
+  G.role = 'solo'; G.myId = 'host'; G.hostId = 'host'; G.mods = savedMods();
   G.roster = [me()];
   G.samples = { host: prefs.sample };
   G.pick = +$('level-pick').value || 0;
@@ -183,11 +226,11 @@ function pickColor(want, id) {
   return 0;
 }
 function welcome(id) {
-  G.net.send(id, { t: 'welcome', v: VERSION, id, roster: G.roster, phase: G.phase, code: G.code, host: G.myId, pick: G.pick });
+  G.net.send(id, { t: 'welcome', v: VERSION, id, roster: G.roster, phase: G.phase, code: G.code, host: G.myId, pick: G.pick, mods: G.mods });
   for (const [sid, d] of Object.entries(G.samples)) if (d && sid !== id) G.net.send(id, { t: 'sample', id: sid, d });
 }
 function broadcastRoster() {
-  if (G.role === 'host' && G.net) G.net.broadcast({ t: 'roster', roster: G.roster, host: G.myId, pick: G.pick });
+  if (G.role === 'host' && G.net) G.net.broadcast({ t: 'roster', roster: G.roster, host: G.myId, pick: G.pick, mods: G.mods });
   if (G.phase === 'lobby') renderLobby();
 }
 function dropPlayer(id, quiet) {
@@ -258,7 +301,7 @@ function hostHandlers() {
 
 function startHost() {
   if (typeof Peer === 'undefined') { $('home-err').textContent = 'PeerJS non chargé.'; return; }
-  G.role = 'host'; G.myId = 'host'; G.hostId = 'host'; G.code = null;
+  G.role = 'host'; G.myId = 'host'; G.hostId = 'host'; G.code = null; G.mods = savedMods();
   G.roster = [me()];
   G.samples = { host: prefs.sample };
   G.pick = +$('level-pick').value || 0;
@@ -299,7 +342,7 @@ function clientHandlers() {
     onOpen: msg => {
       $('home-err').textContent = '';
       const wasPlaying = G.phase === 'game';
-      G.myId = msg.id; G.roster = msg.roster; G.code = msg.code; G.hostId = msg.host; G.pick = msg.pick || 0;
+      G.myId = msg.id; G.roster = msg.roster; G.code = msg.code; G.hostId = msg.host; G.pick = msg.pick || 0; G.mods = cleanMods(msg.mods);
       G.migrating = false; G.lastMsgAt = performance.now();
       setWait(null);
       $('lobby-code').textContent = msg.code || '····';
@@ -310,7 +353,7 @@ function clientHandlers() {
     },
     onMsg: msg => {
       G.lastMsgAt = performance.now();
-      if (msg.t === 'roster') { G.roster = msg.roster; G.hostId = msg.host || G.hostId; G.pick = msg.pick ?? G.pick; if (G.phase === 'lobby') renderLobby(); }
+      if (msg.t === 'roster') { G.roster = msg.roster; G.hostId = msg.host || G.hostId; G.pick = msg.pick ?? G.pick; G.mods = cleanMods(msg.mods); renderMods(); if (G.phase === 'lobby') renderLobby(); }
       else if (msg.t === 'start') beginGame();
       else if (msg.t === 's') onState(msg);
       else if (msg.t === 'sample') G.samples[msg.id] = msg.d;
@@ -360,6 +403,7 @@ function onHostLost(why) {
 function becomeHost(oldHost) {
   const peer = G.net.retire();
   G.role = 'host'; G.hostId = G.myId; G.migrating = false;
+  renderMods();
   document.body.classList.remove('client');
   G.net = new Host(hostHandlers(), { peer, code: G.code });
   G.samples[G.myId] = prefs.sample;
@@ -369,7 +413,7 @@ function becomeHost(oldHost) {
   if (G.phase === 'game') {
     const Cls = isRiver() ? RiverSim : Sim;
     const bk = G.backup && G.backup.lv === level.index ? G.backup : null;
-    G.sim = bk ? Cls.load(level, bk.d) : new Cls(level);
+    G.sim = bk ? Cls.load(level, bk.d) : new Cls(level, G.mods);
     G.sim.removePlayer(oldHost);
     for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
     G.levelIdx = level.index;
@@ -412,7 +456,7 @@ function loadLevel(idx) {
   G.winShown = false; G.backup = null;
   if (G.phase === 'game') show(null);
   if (G.role !== 'client') {
-    G.sim = isRiver() ? new RiverSim(level) : new Sim(level);
+    G.sim = isRiver() ? new RiverSim(level) : new Sim(level, G.mods);
     for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
     G.current = G.sim.snapshot();
     if (!isRiver()) G.world.apply(G.current);
@@ -489,6 +533,15 @@ function playEvent(e) {
     case 'door': sfx.door(); break;
     case 'plate': sfx.plate(); break;
     case 'win': sfx.win(voiceOf(G.myId)); break;
+    case 'boom': sfx.boom(); break;
+    case 'pop': sfx.boom(); break;
+    case 'roar': sfx.roar(); break;
+    case 'inflate': if (e.id === G.myId) sfx.inflate(); break;
+    case 'potion': sfx.potion(e.k); break;
+    case 'gold': sfx.gold(); break;
+    case 'windturn': sfx.whoosh(); break;
+    case 'chaos': sfx.potion('n'); break;
+    case 'goldback': sfx.bubble(); break;
   }
 }
 
@@ -506,7 +559,7 @@ function interpolated(now) {
   else {
     const a = S[i - 1], b = S[i];
     const k = (rk - a.k) / Math.max(1, b.k - a.k);
-    const lerp2 = (pa, pb) => pa ? [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k] : pb;
+    const lerp2 = (pa, pb) => pa ? [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k, ...pb.slice(2)] : pb;
     out = { ...b.s };
     out.h = b.s.h.map(hb => {
       const ha = a.s.h.find(x => x[0] === hb[0]);
@@ -541,7 +594,7 @@ function echoAim(s) {
     if (h[0] !== G.myId) return h;
     const r = h.slice();
     if (mag > 0.3) { r[9] = Math.round(controls.ax / mag * 100); r[10] = Math.round(controls.ay / mag * 100); }
-    else if (!isRiver()) { r[9] = 0; r[10] = -100; }
+    else if (!isRiver()) { r[9] = 0; r[10] = (r[8] & 16) ? 100 : -100; }
     return r;
   }) };
 }
@@ -662,7 +715,7 @@ function showRace(w) {
 }
 
 // ---------- Menu
-$('btn-menu').onclick = () => { $('m-level').value = String(level.index ?? 0); show('menu'); };
+$('btn-menu').onclick = () => { $('m-level').value = String(level.index ?? 0); renderMods(); show('menu'); };
 $('m-resume').onclick = () => show(G.winShown ? 'win' : null);
 $('m-respawn').onclick = () => {
   if (G.role === 'client') G.net.send({ t: 'respawn' });
@@ -691,6 +744,7 @@ function nextLevel() {
 
 function restart() {
   if (G.role === 'client' || !G.sim) return;
+  if (!isRiver()) G.sim.mods = { ...G.mods };
   G.sim.reset();
   G.winShown = false;
   show(null);
