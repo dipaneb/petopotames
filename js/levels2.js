@@ -1,8 +1,8 @@
 // Niveaux 5 à 14 de L'Aventure.
 // Tuiles en plus : 'M' champignon (rebond)   'I' glace (ça glisse)
 // Plateformes mobiles : b.mover(...)
-import { T } from './level.js?v=7';
-import { builder, c, torches } from './lvlkit.js?v=7';
+import { T } from './level.js?v=8';
+import { builder, c, torches } from './lvlkit.js?v=8';
 
 export const base = (b, o) => {
   const tiles = b.done();
@@ -144,6 +144,8 @@ export function buildLevel8() {
     signs: [
       sign(6, 47, '💨 Monte, monte, monte !'),
       sign(19, 37, 'Les planches se traversent par-dessous'),
+      sign(29, 15, '✨ Haricot doré : jauge ×2 !'),
+      sign(29, 16, '(un seul hippo peut l\'avoir)'),
       sign(29, 17, '🔥 Torche : super prout ↖'),
       sign(6, 8, '🏁 Tous dans la boue !'),
     ],
@@ -188,7 +190,7 @@ export function buildLevel9() {
       sign(40, 10, 'Pousse la caisse dans le vide,'),
       sign(40, 11, 'pile sur le bouton !'),
       sign(57, 17, 'Plafond bas : petit prout !'),
-      sign(87, 16, 'Gros prout, fesses vers le mur'),
+      sign(85, 16, 'Gros prout, fesses vers le mur'),
       sign(99, 17, '🏁 Tous dans la boue !'),
     ],
   });
@@ -231,7 +233,7 @@ export function buildLevel10() {
       sign(22, 4, 'Sol fissuré : gros prout ↑ dessus'),
       sign(33, 12, 'Encore un mur…'),
       sign(52, 12, '…et encore un sol !'),
-      sign(68, 20, '🔥 Torche : par-dessus le rocher'),
+      sign(70, 20, '🔥 Torche : par-dessus le rocher'),
       sign(84, 21, '🏁 Tous dans la boue !'),
     ],
   });
@@ -392,7 +394,7 @@ export function buildLevel14() {
     signs: [
       sign(6, 18, '🏆 Le Grand Final !'),
       sign(6, 19, 'Tout ce que tu as appris…'),
-      sign(48, 12, 'Casse, pousse, appuie'),
+      sign(46, 12, 'Casse, pousse, appuie'),
       sign(72, 15, '💨 Ventilos au-dessus de la lave'),
       sign(97, 10, '🚧 Plateformes mobiles'),
       sign(112, 4, '🔥 Torche : le grand saut →'),

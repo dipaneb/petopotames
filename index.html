@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pétopotames</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦛</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -28,6 +28,7 @@
   </div>
 </div>
 <div id="wait" class="hidden"></div>
+<div id="tip" class="away" role="status" aria-live="polite"></div>
 
 <!-- Accueil -->
 <section id="home" class="screen">
@@ -53,19 +54,85 @@
       <button id="btn-join" class="big">Rejoindre</button>
     </div>
     <p id="home-err" class="err"></p>
-    <details class="help">
-      <summary>Comment jouer ?</summary>
-      <ul>
-        <li><b>Joystick / flèches</b> : marcher et <b>viser</b>.</li>
-        <li><b>PROUT / Espace</b> : tu es propulsé dans la direction visée. <b>Maintiens</b> pour charger un gros prout.</li>
-        <li>Le gaz se recharge au sol. Les 🫘 haricots le remplissent d'un coup.</li>
-        <li>Ton prout souffle les copains et les caisses. Un gros prout casse les murs fissurés.</li>
-        <li><b>L'Aventure</b> : boutons, portes, pics, acide… et tout le monde doit finir dans le bain de boue !</li>
-        <li>💨 Les ventilos te portent. 🔥 Péter sur une torche = SUPER PROUT. 🍄 Les champignons font rebondir. 🧊 La glace, ça glisse.</li>
-        <li><b>La Descente</b> : course sur bouées ! Pète pour foncer, souffle les autres dans les rochers, évite les crocos 🐊 et les tourbillons.</li>
-        <li>Si l'hôte s'en va, un autre joueur reprend la partie automatiquement.</li>
-      </ul>
-    </details>
+    <button id="btn-howto" class="big">❓ Comment jouer</button>
+  </div>
+</section>
+
+<!-- Comment jouer -->
+<section id="howto" class="screen hidden">
+  <div class="card howto">
+    <h2>❓ Comment jouer</h2>
+    <p class="muted small">Des hippos qui pètent pour avancer. Le but : tout le monde dans le 🟫 bain de boue !</p>
+
+    <h3>🎮 Commandes</h3>
+    <table class="keys">
+      <tr><th></th><th>Clavier</th><th>Tactile</th><th>Manette</th></tr>
+      <tr><td>Marcher et viser</td><td>Flèches, ZQSD ou WASD</td><td>Joystick (à gauche)</td><td>Stick gauche</td></tr>
+      <tr><td>PROUT</td><td>Espace (ou J, K, Entrée, Maj)</td><td>Bouton PROUT (à droite)</td><td>A, B, X, Y, RB, RT</td></tr>
+      <tr><td>Menu</td><td>Échap</td><td>☰</td><td>—</td></tr>
+    </table>
+    <p class="muted small">Gaucher ? Inverse joystick et bouton dans 🎨 Personnaliser.</p>
+
+    <h3>💨 Les prouts</h3>
+    <ul>
+      <li><b>Appuie</b> sur PROUT : petit prout. <b>Maintiens</b> pour charger, <b>lâche</b> pour décoller. Tu pars à l'opposé de tes fesses, dans la direction visée.</li>
+      <li>⛽ Chaque prout vide ta <b>jauge de gaz</b> (la barre sous ton pseudo). Elle se <b>remplit au sol</b>.</li>
+      <li>🚀 En l'air, tu peux <b>re-péter</b> : enchaîne les prouts tant qu'il reste du gaz.</li>
+      <li>🎈 Garde PROUT appuyé après la pleine charge : tu <b>gonfles</b> et tu flottes. Quand tu clignotes rouge, <b>lâche</b>… sinon PLOF !</li>
+      <li>Ton prout <b>souffle</b> les copains et les caisses. Un <b>gros</b> prout casse les murs fissurés et laisse un ☁️ nuage de gaz.</li>
+    </ul>
+
+    <h3>🗺️ L'Aventure</h3>
+    <ul>
+      <li>🚩 <b>Drapeaux</b> : checkpoints. Si tu tombes, tu repars du dernier drapeau vert.</li>
+      <li>📦 <b>Caisses</b> : pousse-les ou souffle-les. 🔘 <b>Boutons</b> : ils ouvrent la <b>porte de la même couleur</b>. Certains sont lourds (poids 2 ou 3 : caisses + hippos).</li>
+      <li>▬ <b>Planches</b> : on les traverse par-dessous, ↓ pour descendre.</li>
+      <li>⚠️ <b>Pics</b>, <b>acide</b> vert et <b>lave</b> : aïe !</li>
+      <li>🍄 <b>Champignons</b> : BOING (maintiens ↓ pour ne pas rebondir). 🧊 <b>Glace</b> : ça glisse. 🚧 <b>Plateformes mobiles</b>. 💨 <b>Ventilos</b> : ils te portent.</li>
+      <li>🧱 <b>Murs et sols fissurés</b> : gros prout, fesses contre. 🩶 <b>Murs gris</b> : seule une explosion les casse. ▦ <b>Grilles</b> : seuls les minis passent.</li>
+      <li>🔥 <b>Torche</b> : péter dessus = SUPER PROUT. Un nuage de gaz près d'une torche : 💥 BOUM !</li>
+    </ul>
+
+    <h3>🎁 Objets</h3>
+    <ul>
+      <li>🫘 <b>Haricot</b> : jauge à fond. ✨ <b>Haricot doré</b> : jauge ×2 (un seul hippo peut l'avoir ; il revient si tu tombes).</li>
+      <li>🍈 <b>Melons dorés</b> : bonus à collectionner.</li>
+      <li>🌶️ <b>Piment</b> : prouts de FEU pendant 10 s : plus de patate, et ils allument les nuages de gaz.</li>
+      <li>🧪 <b>Potions</b> : bleue = <b>mini</b> (passe les grilles, léger), rouge = <b>méga</b> (compte double sur les boutons, écrase les sols fissurés en retombant de haut), verte = taille normale.</li>
+      <li>🎈 <b>Caisse à ballon</b> : souffle dessous pour la gonfler, elle s'envole. Les pics la crèvent.</li>
+    </ul>
+
+    <h3>🌍 Zones et niveaux spéciaux</h3>
+    <ul>
+      <li>🌙 <b>Lune</b> : gravité faible. 🙃 <b>Zone rose</b> : gravité à l'envers. 🫧 <b>Eau</b> : on nage, tu remontes tout seul doucement, mais surveille ta réserve d'air (les bulles) ; les caisses, elles, coulent lentement.</li>
+      <li>🐻 <b>Ours</b> : chaque prout fait du bruit. Barre pleine = l'ours se réveille !</li>
+      <li>🌬️ <b>Vent tournant</b> : il change de sens régulièrement (regarde la girouette). Parfois le sol ne recharge pas : seuls les haricots remplissent.</li>
+      <li>🔗 <b>Corde</b> : les hippos sont attachés. 🌋 <b>Lave qui monte</b> : grimpe ! Les drapeaux la mettent en pause.</li>
+    </ul>
+
+    <h3>🎲 Modificateurs</h3>
+    <p class="muted small">Choisis par l'hôte dans le salon ou le menu (L'Aventure).</p>
+    <ul>
+      <li>🌙 <b>Gravité lune</b> : tout le monde flotte. 🐭 <b>Tous mini</b> / 🐘 <b>Tous méga</b>.</li>
+      <li>♾️ <b>Gaz infini</b> : prouts à volonté. 🧊 <b>Tout glisse</b> : tout est en glace.</li>
+      <li>🔗 <b>Attachés</b> : une corde vous relie. 🌬️ <b>Vent</b> : un vent tournant partout.</li>
+      <li>🎲 <b>Chaos</b> : toutes les 9 s, un effet surprise (mini, méga, ballon, prouts de feu, à l'envers…).</li>
+    </ul>
+
+    <h3>🛟 La Descente</h3>
+    <ul>
+      <li>Course sur bouées : vise + PROUT pour foncer, et pousse les autres dans les rochers !</li>
+      <li>🛢️ Tonneaux à souffler, 🌀 tourbillons qui aspirent, 🐊 crocos qui mordent, 🌊 cascades.</li>
+      <li>❄️ Glace (pas de courant) et tourniquets, 🌋 geysers, ➡️ flèches turbo, 🌿 algues qui collent, 🚧 barrages qui bougent, 🌶️ piments.</li>
+    </ul>
+
+    <h3>🤝 En ligne</h3>
+    <ul><li>Jusqu'à 4 joueurs avec un code. Si l'hôte s'en va, un autre joueur reprend la partie.</li></ul>
+
+    <div class="row">
+      <button id="h-reset" class="big">💬 Revoir les bulles d'aide</button>
+      <button id="h-ok" class="big primary">✔️ Compris !</button>
+    </div>
   </div>
 </section>
 
@@ -123,6 +190,7 @@
     <div class="row">
       <button id="btn-leave" class="big">Quitter</button>
       <button id="btn-lobby-settings" class="big narrow" aria-label="Personnaliser">🎨</button>
+      <button id="btn-lobby-howto" class="big narrow" aria-label="Comment jouer">❓</button>
       <button id="btn-start" class="big primary host-only">🚀 Lancer !</button>
     </div>
   </div>
@@ -143,6 +211,7 @@
       <p class="small"><b>🎲 Modificateurs</b> <span class="muted">(relance le niveau)</span></p>
       <div id="m-mods" class="chips"></div>
     </div>
+    <button id="m-howto" class="big">❓ Comment jouer</button>
     <button id="m-settings" class="big">🎨 Personnaliser</button>
     <button id="m-full" class="big">Plein écran</button>
     <button id="m-quit" class="big danger">Quitter la partie</button>
@@ -168,6 +237,6 @@
 <div id="toast"></div>
 
 <script src="js/vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=7"></script>
+<script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

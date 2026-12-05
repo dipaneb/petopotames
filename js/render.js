@@ -1,7 +1,7 @@
 // Rendu Canvas 2D. Dessine un "instantané" (snapshot) du jeu.
-import { T } from './level.js?v=7';
-import { R, CRATE_H, GAS_MAX, GOLD_MAX, SIZES, SIZE_IDS } from './sim.js?v=7';
-import { COLORS, colorOf, hatOf, drawHatSide } from './skins.js?v=7';
+import { T } from './level.js?v=8';
+import { R, CRATE_H, GAS_MAX, GOLD_MAX, SIZES, SIZE_IDS } from './sim.js?v=8';
+import { COLORS, colorOf, hatOf, drawHatSide } from './skins.js?v=8';
 
 const THEMES = {
   meadow: { sky: ['#7fd3ff', '#d9f4ff'], cloud: 'rgba(255,255,255,0.85)', hill: 'rgba(150, 210, 140, 0.55)',

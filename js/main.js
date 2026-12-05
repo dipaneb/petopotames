@@ -1,13 +1,14 @@
-import { T } from './level.js?v=7';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=7';
-import { RiverSim } from './river/sim.js?v=7';
-import { RiverRenderer } from './river/render.js?v=7';
-import { Sim, MOD_IDS } from './sim.js?v=7';
-import { Renderer, unpackHippo } from './render.js?v=7';
-import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=7';
-import { Controls } from './input.js?v=7';
-import { Sfx, FART_STYLES } from './audio.js?v=7';
-import { Host, Client, VERSION } from './net.js?v=7';
+import { T } from './level.js?v=8';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=8';
+import { RiverSim } from './river/sim.js?v=8';
+import { RiverRenderer } from './river/render.js?v=8';
+import { Sim, MOD_IDS } from './sim.js?v=8';
+import { Renderer, unpackHippo } from './render.js?v=8';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=8';
+import { Controls } from './input.js?v=8';
+import { Sfx, FART_STYLES } from './audio.js?v=8';
+import { Host, Client, VERSION } from './net.js?v=8';
+import { Tips } from './tips.js?v=8';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -41,9 +42,14 @@ function applyPrefs() {
 applyPrefs();
 // Modificateurs de partie (choisis par l'hôte, pour L'Aventure)
 const MODS = [
-  { id: 'moon', name: '🌙 Gravité lune' }, { id: 'mini', name: '🐭 Tous mini' }, { id: 'mega', name: '🐘 Tous méga' },
-  { id: 'infgas', name: '♾️ Gaz infini' }, { id: 'ice', name: '🧊 Tout glisse' }, { id: 'rope', name: '🔗 Attachés' },
-  { id: 'wind', name: '🌬️ Vent' }, { id: 'chaos', name: '🎲 Chaos' },
+  { id: 'moon', name: '🌙 Gravité lune', desc: 'Tout le monde tombe tout doucement' },
+  { id: 'mini', name: '🐭 Tous mini', desc: 'Petits et légers : vous passez les grilles' },
+  { id: 'mega', name: '🐘 Tous méga', desc: 'Gros et lourds : comptent double sur les boutons' },
+  { id: 'infgas', name: '♾️ Gaz infini', desc: 'La jauge ne se vide jamais' },
+  { id: 'ice', name: '🧊 Tout glisse', desc: 'Tout le sol devient de la glace' },
+  { id: 'rope', name: '🔗 Attachés', desc: 'Une corde relie les hippos' },
+  { id: 'wind', name: '🌬️ Vent', desc: 'Un vent qui change de sens souffle partout' },
+  { id: 'chaos', name: '🎲 Chaos', desc: 'Toutes les 9 s, un effet surprise au hasard' },
 ];
 function cleanMods(m) {
   const o = {};
@@ -53,7 +59,7 @@ function cleanMods(m) {
 }
 function renderMods() {
   const ro = G.role === 'client';
-  const html = MODS.map(m => `<button data-m="${m.id}" class="${G.mods[m.id] ? 'sel' : ''}">${m.name}</button>`).join('');
+  const html = MODS.map(m => `<button data-m="${m.id}" title="${m.desc}" class="${G.mods[m.id] ? 'sel' : ''}">${m.name}</button>`).join('');
   for (const id of ['lobby-mods', 'm-mods']) {
     const el = $(id);
     el.innerHTML = html;
@@ -126,7 +132,7 @@ const G = {
 };
 
 // ---------- Utilitaires UI
-const SCREENS = ['home', 'lobby', 'menu', 'win', 'settings'];
+const SCREENS = ['home', 'lobby', 'menu', 'win', 'settings', 'howto'];
 let ui = 'home';
 function show(id) {
   ui = id;
@@ -134,8 +140,20 @@ function show(id) {
   const playing = G.phase === 'game' && id === null;
   if (!playing && controls.enabled) controls.reset();
   controls.enabled = playing;
+  $('tip').classList.toggle('away', !playing);
   $('menu-paused').classList.toggle('hidden', G.role !== 'solo');
 }
+// ---------- Bulles d'aide (1re rencontre d'une mécanique)
+const tips = new Tips((id, text) => {
+  const el = $('tip');
+  if (id) { el.textContent = text; el.dataset.id = id; }
+  el.classList.toggle('show', !!id);
+}, {
+  get: () => JSON.parse(localStorage.getItem('ptp-tips') || '[]'),
+  set: v => localStorage.setItem('ptp-tips', JSON.stringify(v)),
+});
+$('tip').onclick = () => tips.skip();
+let tipLevel = null;
 let toastT;
 function toast(msg, ms = 2500) {
   const el = $('toast'); el.textContent = msg; el.classList.add('show');
@@ -462,6 +480,7 @@ function loadLevel(idx) {
     if (!isRiver()) G.world.apply(G.current);
     if (G.role === 'host') { G.pick = idx; broadcastRoster(); }
   }
+  tipLevel = level;
   $('w-next').classList.toggle('hidden', !hasNext(idx));
   $('m-level').value = String(idx);
   toast(levelLabel(idx), 2500);
@@ -476,6 +495,7 @@ function beginGame() {
   $('hud').classList.remove('hidden');
   $('hud-code').classList.toggle('hidden', G.role === 'solo');
   if (G.role !== 'client') loadLevel(G.pick);
+  tipLevel = level;
   if (controls.touchMode) {
     requestFullscreen();
     checkOrientation();
@@ -503,6 +523,8 @@ function onState(msg) {
 function playEvent(e) {
   renderer.onEvent(e, G.roster);
   const meH = G.current && G.current.h.find(h => h[0] === G.myId);
+  if (meH && !isRiver()) tips.onEvent(e, G.myId, unpackHippo(meH), false);
+  else tips.onEvent(e, G.myId, null, isRiver());
   let vol = 1;
   if (meH && e.x !== undefined) {
     const d = Math.hypot(meH[1] - e.x, meH[2] - e.y);
@@ -672,6 +694,12 @@ function frame(now) {
   const res = renderer.draw(echoAim(s), G.world, G.myId, G.roster, paused() ? 0 : dt);
   const ctx = renderer.ctx;
   controls.drawOverlay(ctx, renderer.w, renderer.h, res && res.me);
+  if (tipLevel === level) { tipLevel = null; tips.onLevel(level); }
+  if (!isRiver()) {
+    const meH = s.h.find(h => h[0] === G.myId);
+    if (meH) tips.watch(level, s, unpackHippo(meH));
+  }
+  tips.tick(ui === null && !s.w ? dt : 0);
   $('hud-melons').textContent = `🍈 ${s.m.filter(Boolean).length}/${s.m.length}`;
   $('hud-time').textContent = '⏱ ' + fmtTime(s.w ? s.w.time : s.tm);
 
@@ -762,6 +790,15 @@ function leave(reason) {
   $('home-err').textContent = reason || '';
   if (reason) toast(reason, 4000);
 }
+
+// ---------- Comment jouer
+let howtoBack = 'home';
+function openHowto() { howtoBack = ui; sfx.unlock(); show('howto'); $('howto').scrollTop = 0; }
+$('btn-howto').onclick = openHowto;
+$('btn-lobby-howto').onclick = openHowto;
+$('m-howto').onclick = openHowto;
+$('h-ok').onclick = () => show(howtoBack === 'howto' ? 'home' : howtoBack);
+$('h-reset').onclick = () => { tips.reset(); toast('💬 Les bulles d\'aide vont réapparaître !'); };
 
 // ---------- Personnalisation
 let settingsBack = 'home';
@@ -904,8 +941,9 @@ document.addEventListener('keydown', e => {
     if (ui === null) show('menu');
     else if (ui === 'menu') show(G.winShown ? 'win' : null);
     else if (ui === 'settings') $('set-ok').click();
+    else if (ui === 'howto') $('h-ok').click();
   }
 });
 
 // Pour les tests automatisés
-window.__ptp = { G, get level() { return level; }, T, loadLevel, prefs, sfx };
+window.__ptp = { G, get level() { return level; }, T, loadLevel, prefs, sfx, tips };

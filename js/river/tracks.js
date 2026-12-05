@@ -1,5 +1,5 @@
 // Rivières 2 à 4 de "La Descente", chacune avec ses mécaniques.
-import { makeTrack } from './sim.js?v=7';
+import { makeTrack } from './sim.js?v=8';
 
 const pts = (R, list) => list.map(([x, o]) => R.at(x, o));
 
@@ -34,6 +34,7 @@ export function buildIce() {
   R.signs = [
     { ...at(150, -0.6), text: '❄️ La Banquise : sur la glace, pas de courant…' },
     { ...at(150, 0.6), text: '…ça glisse ! Pète pour avancer. Gare aux tourniquets !' },
+    { ...at(2950, -1.2), text: '🌶️ Piment = prouts de FEU pendant 6 s !' },
   ];
   return R;
 }

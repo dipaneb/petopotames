@@ -4,9 +4,9 @@
 // bears (ours qui dorment : pas de bruit !), caisses à ballon { balloon: true }
 // Réglages de niveau : zones (lune / envers / eau), rise (lave qui monte), wind (vent qui tourne),
 // noRegen (pas de recharge au sol), rope (hippos attachés)
-import { T } from './level.js?v=7';
-import { builder, c } from './lvlkit.js?v=7';
-import { base, sign } from './levels2.js?v=7';
+import { T } from './level.js?v=8';
+import { builder, c } from './lvlkit.js?v=8';
+import { base, sign } from './levels2.js?v=8';
 
 const pot = (x, y, kind) => ({ ...c(x, y), kind });
 const bear = (x, y, range = 9) => ({ ...c(x, y), range: range * T });
@@ -80,6 +80,7 @@ export function buildLevel16() {
     signs: [
       sign(7, 15, '🙃 Zone rose = gravité à l\'envers'),
       sign(7, 16, 'On marche au plafond !'),
+      sign(7, 17, '⚠️ Gare aux pics du plafond'),
       sign(46, 15, 'Passe par le plafond →'),
       sign(91, 17, '🏁 Tous dans la boue !'),
     ],
@@ -363,6 +364,7 @@ export function buildLevel24() {
     signs: [
       sign(14, 84, '🌋 La lave monte ! GRIMPE !'),
       sign(14, 85, 'Si tu tombes, tu reviens sur un copain'),
+      sign(14, 86, '🚩 Chaque drapeau met la lave en pause'),
       sign(20, 4, '🏁 Tous dans la boue !'),
     ],
   });

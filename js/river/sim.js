@@ -88,6 +88,11 @@ export function buildRiver() {
   R.signs = [
     { ...at(150, -0.6), text: '🏁 Course jusqu\'au bassin d\'arrivée !' },
     { ...at(150, 0.6), text: 'Vise + PROUT = tu fonces. Fais pas tomber les copains… ou si !' },
+    // Sur la berge, juste avant la 1re rencontre de chaque obstacle
+    { ...at(1950, -1.2), text: '🛢️ Tonneaux : souffle-les sur les autres !' },
+    { ...at(4150, -1.2), text: '🌊 Cascade : WOUHOU ! (en l\'air, on ne se cogne pas)' },
+    { ...at(4750, 1.2), text: '🌀 Tourbillon : ça aspire ! Pète pour en sortir' },
+    { ...at(6800, -1.2), text: '🐊 Crocos ! Passe quand ils s\'éloignent' },
   ];
   return R;
 }

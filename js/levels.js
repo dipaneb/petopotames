@@ -1,12 +1,12 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
-import { T, buildLevel1 } from './level.js?v=7';
-import { buildRiver } from './river/sim.js?v=7';
-import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=7';
+import { T, buildLevel1 } from './level.js?v=8';
+import { buildRiver } from './river/sim.js?v=8';
+import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=8';
 
-import { builder, c, torches } from './lvlkit.js?v=7';
-import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=7';
-import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=7';
+import { builder, c, torches } from './lvlkit.js?v=8';
+import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=8';
+import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=8';
 
 // ---------------------------------------------------------------- Niveau 2
 export function buildLevel2() {
@@ -100,9 +100,12 @@ export function buildLevel3() {
     crates: [c(50, 22), c(57, 22)],
     plates: [{ id: 'b', door: 'B', weight: 2, latch: true }],
     signs: [
-      { ...c(7, 18), text: '🔥 Pète SUR la torche…' },
-      { ...c(7, 19), text: '…= SUPER PROUT !' },
+      { ...c(7, 16), text: '🔥 Pète SUR la torche…' },
+      { ...c(7, 17), text: '…= SUPER PROUT !' },
+      { ...c(7, 19), text: '☁️ Un gros prout laisse un nuage de gaz' },
+      { ...c(7, 20), text: 'Près d\'une torche : BOUM ! 💥 (ça pousse)' },
       { ...c(22, 6), text: 'Gros prout, fesses vers les murs fissurés' },
+      { ...c(21, 7), text: '🌶️ Piment : prouts de FEU pendant 10 s !' },
       { ...c(40, 6), text: 'Gros prout vers le haut ↑' },
       { ...c(40, 7), text: '= casse le sol fissuré' },
       { ...c(60, 17), text: 'Bouton lourd : poids 2' },

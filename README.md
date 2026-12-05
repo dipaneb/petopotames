@@ -70,9 +70,17 @@ Pour rejouer n'importe quel niveau d'aventure autrement : 🌙 gravité lune, �
 | | Tactile | Clavier | Manette |
 |---|---|---|---|
 | Marcher / viser | joystick (moitié gauche de l'écran) | flèches / ZQSD / WASD | stick gauche |
-| Prout | bouton PROUT (moitié droite) | Espace / J / K | A / B / X / Y |
+| Prout | bouton PROUT (moitié droite) | Espace / J / K / Entrée / Maj | A / B / X / Y / RB / RT |
+| Menu | ☰ | Échap | — |
 
 Maintenir le bouton PROUT charge un plus gros prout. Il part dans la direction visée, et sans direction il part vers le haut.
+
+## 💬 Aide en jeu
+- **❓ Comment jouer** (accueil, salon et menu) : commandes, prouts, objets, zones, modificateurs et La Descente.
+- **Panneaux** dans les niveaux, à la première apparition de chaque mécanique.
+- **Bulles d'aide** : la première fois que tu rencontres quelque chose (haricot doré, piment, potion, nuage de gaz,
+  eau, ours, modificateur…), une bulle l'explique. Chaque bulle n'apparaît qu'une fois par appareil ;
+  « 💬 Revoir les bulles d'aide » dans « Comment jouer » les fait revenir. Touche une bulle pour la fermer.
 
 ## Mécaniques
 - **Propulsion** : petit prout rapide ou gros prout chargé. Le hippo est propulsé vers où on vise.
@@ -103,7 +111,7 @@ Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en We
 
 ```bash
 npm install
-npm test            # physique, nouvelles mécaniques, faisabilité des niveaux, course de bots sur la rivière
+npm test            # physique, mécaniques, faisabilité, explications (panneaux, bulles), course de bots sur la rivière
 npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
 npm run e2e         # tests multijoueur bout-en-bout des deux jeux (Playwright)
 npm run solve       # solveur automatique : vérifie que chaque niveau d'aventure se termine
@@ -112,4 +120,5 @@ Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/
 Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
 
 Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau 1), `js/levels.js` (niveaux 2-4 + liste), `js/levels2.js` (niveaux 5-14), `js/levels3.js` (niveaux 15-24), `js/skins.js` (couleurs, accessoires), `js/render.js` (dessin),
-`js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface), `js/river/` (La Descente).
+`js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface), `js/tips.js` (bulles d'aide), `js/river/` (La Descente).
+`tests/signcheck.mjs` vérifie qu'aucun panneau ne cache un danger, un objet ou un autre panneau.

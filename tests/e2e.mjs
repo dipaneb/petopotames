@@ -28,6 +28,13 @@ const phone = await open('tel', { ...devices['iPhone 13 landscape'] });
 console.log('Accueil');
 await host.goto(BASE + '?' + Q);
 await host.screenshot({ path: `${OUT}/0-accueil.png` });
+await host.click('#btn-howto');
+await host.waitForSelector('#howto:not(.hidden)');
+assert(/Commandes/.test(await host.textContent('#howto')) && /Chaos/.test(await host.textContent('#howto')), 'page « Comment jouer » : commandes, objets et modificateurs');
+await host.screenshot({ path: `${OUT}/0b-comment-jouer.png` });
+await host.click('#h-ok');
+await host.waitForSelector('#home:not(.hidden)');
+assert(true, 'retour à l\'accueil depuis « Comment jouer »');
 await host.fill('#name', 'Bob');
 await host.selectOption('#level-pick', '0');
 await host.click('#btn-host');
@@ -69,6 +76,23 @@ await sleep(1500);
 const sim = () => host.evaluate(() => window.__ptp.G.sim.hippos.map(h => ({ id: h.id, name: h.name, x: h.x, y: h.y, farts: h.stats.farts, gas: h.gas })));
 let s0 = await sim();
 assert(s0.length === 3, '3 hippos dans la simulation');
+// 1re partie : une bulle d'aide explique les commandes, chez chaque joueur
+for (const [p, n] of [[host, 'hôte'], [phone, 'téléphone']]) {
+  await p.waitForSelector('#tip.show:not(.away)', { timeout: 4000 });
+  assert(/PROUT/.test(await p.textContent('#tip')), `bulle d'aide de départ affichée (${n})`);
+}
+await phone.screenshot({ path: `${OUT}/1b-bulle-tel.png` });
+// Le menu en jeu ouvre aussi « Comment jouer », et la bulle se cache derrière les menus
+await host.keyboard.press('Escape');
+await host.waitForSelector('#menu:not(.hidden)');
+await sleep(400);
+assert(await host.evaluate(() => getComputedStyle(document.getElementById('tip')).opacity) === '0', 'la bulle se cache quand un menu est ouvert');
+await host.click('#m-howto');
+await host.waitForSelector('#howto:not(.hidden)');
+await host.keyboard.press('Escape');
+await host.waitForSelector('#menu:not(.hidden)');
+await host.click('#m-resume');
+assert(true, 'menu → « Comment jouer » → retour au menu → reprise');
 
 // Le client PC marche à droite au clavier (on écarte Zoé du chemin)
 await host.evaluate(() => { const h = window.__ptp.G.sim.hippos.find(h => h.name === 'Zoé'); h.x = 8 * 40; });

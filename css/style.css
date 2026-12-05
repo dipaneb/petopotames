@@ -133,3 +133,27 @@ button.narrow { flex: 0 0 auto !important; padding-left: 14px; padding-right: 14
 .chips.ro button { pointer-events: none; }
 .chips.ro button:not(.sel) { display: none; }
 .chips.ro:empty::after, .chips.ro.none::after { content: 'Aucun'; font-size: 13px; opacity: 0.6; }
+
+/* ---------- v8 : bulles d'aide et « Comment jouer » */
+#tip {
+  position: fixed; z-index: 6; left: 50%; top: max(62px, calc(env(safe-area-inset-top) + 54px));
+  transform: translateX(-50%) translateY(-12px) scale(0.96); opacity: 0; pointer-events: none;
+  width: max-content; max-width: min(560px, 88vw); padding: 10px 16px;
+  background: #fff8e6; border: 3px solid #5a3a1e; border-radius: 16px; box-shadow: 0 4px 0 #5a3a1e;
+  font-weight: 800; font-size: 16px; line-height: 1.3; text-align: center; transition: transform 0.25s, opacity 0.25s;
+}
+#tip.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); pointer-events: auto; cursor: pointer; }
+#tip.away { opacity: 0 !important; pointer-events: none !important; }
+#tip::after {
+  content: '✕'; position: absolute; right: -9px; top: -11px; width: 22px; height: 22px; border-radius: 50%;
+  background: #5a3a1e; color: #fff8e6; font-size: 12px; line-height: 22px; text-align: center;
+}
+.howto { width: min(620px, 100%); }
+.howto h3 { margin: 8px 0 0; font-size: 18px; }
+.howto ul { padding-left: 18px; margin: 0; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.howto p { margin: 0; }
+.keys { border-collapse: collapse; width: 100%; font-size: 13px; }
+.keys td, .keys th { padding: 4px 5px; border-bottom: 2px solid #e9d7b4; text-align: left; vertical-align: top; }
+.keys td:first-child { font-weight: 800; }
+#howto .row button { width: auto; }
+@media (max-height: 500px) { #tip { font-size: 14px; padding: 7px 12px; top: 56px; max-width: 72vw; } }
