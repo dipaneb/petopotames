@@ -12,9 +12,14 @@ function mk(lv) { const s = new Sim(LEVELS[lv]()); s.addPlayer('p0', 'P'); retur
 const tp = (h, cx, cy) => { h.x = cx * T + T / 2; h.y = cy * T + T / 2; h.vx = h.vy = 0; };
 
 // Essaie toutes les combinaisons ; `ok(h, s)` dit si on est arrivé.
+// Cherche les sauts qui marchent. Au joystick : tous les angles. Au clavier : 8 directions
+// (« k » dans le résultat), en se dirigeant ensuite en l'air avec ← / → (keySteer).
 function findJumps(lv, start, ok, { secs = 2.5, setup, steer = 0 } = {}) {
   const wins = [];
-  for (const ax of [-1, -0.5, -0.25, 0, 0.25, 0.5, 1]) for (const ay of [-1, -0.6, -0.3, 0])
+  const tries = [];
+  for (const ax of [-1, -0.5, -0.25, 0, 0.25, 0.5, 1]) for (const ay of [-1, -0.6, -0.3, 0]) tries.push([ax, ay, steer]);
+  for (const ax of [-1, 0, 1]) for (const ay of [-1, 0]) for (const st of [-1, 0, 1]) tries.push([ax, ay, st, 'k']);
+  for (const [ax, ay, steer, k] of tries)
     for (let hold = 0; hold <= 1.01; hold += 0.1) {
       if (ax === 0 && ay === 0) continue;
       const s = mk(lv); const h = s.hippos[0];
@@ -26,11 +31,16 @@ function findJumps(lv, start, ok, { secs = 2.5, setup, steer = 0 } = {}) {
       s.setInput('p0', { ax: steer, ay: 0, fp: 1, fr: 1 });
       let good = false;
       for (let i = 0; i < secs * 60; i++) { s.step(DT); if (h.dead) break; if (ok(h, s)) { good = true; break; } }
-      if (good) wins.push(`${ax},${ay},${hold.toFixed(1)}`);
+      if (good) wins.push(`${k || ''}${ax},${ay},${hold.toFixed(1)}`);
     }
   return wins;
 }
-const report = (name, w) => { console.log(`  ${name}: ${w.length} combinaisons OK`); assert.ok(w.length >= 3, name + ' trop dur / impossible'); };
+const report = (name, w) => {
+  const k = w.filter(x => x[0] === 'k').length;
+  console.log(`  ${name}: ${w.length - k} combinaisons OK au joystick, ${k} au clavier`);
+  assert.ok(w.length - k >= 3, name + ' trop dur / impossible');
+  assert.ok(k >= 2, name + ' : trop dur / impossible au clavier');
+};
 
 test('tous les niveaux sont rectangulaires', () => {
   for (const L of LEVELS.map(f => f()).filter(L => L.tiles)) {
@@ -64,8 +74,8 @@ test('N2 : ascenseur à caisse (souffle) puis bouton', () => {
   s.setInput('p0', { ax: 0, ay: 0, fp: 0, fr: 0 }); run(s, 1.5);
   assert.ok(cr.y < 10 * T, 'la caisse flotte ' + P());
   // 2. monter dans le courant d'air à gauche de la caisse
-  s.setInput('p0', { ax: 0.6, ay: 0, fp: 0, fr: 0 }); run(s, 0.6);
-  s.setInput('p0', { ax: 0, ay: 0, fp: 0, fr: 0 }); run(s, 1.5);
+  s.setInput('p0', { ax: 1, ay: 0, fp: 0, fr: 0 }); run(s, 0.25);     // (entrées clavier uniquement)
+  s.setInput('p0', { ax: 0, ay: 0, fp: 0, fr: 0 }); run(s, 1);
   // 3. prout vers la gauche : le souffle pousse la caisse sur la corniche
   s.setInput('p0', { ax: -1, ay: 0, fp: 1, fr: 0 }); run(s, 0.5);
   s.setInput('p0', { ax: -1, ay: 0, fp: 1, fr: 1 }); run(s, 1);
@@ -74,8 +84,8 @@ test('N2 : ascenseur à caisse (souffle) puis bouton', () => {
   // 4. revenir par le ventilo et filer jusqu'à l'arrivée
   for (let i = 0; i < 60 * 15 && h.x < 85 * T; i++) {
     if (h.x > 73 * T && h.x < 78 * T && h.grounded && h.inp.fp === 1) {
-      s.setInput('p0', { ax: 0.4, ay: -1, fp: 2, fr: 1 }); s.step(DT); s.step(DT);
-      s.setInput('p0', { ax: 0.4, ay: -1, fp: 2, fr: 2 }); s.step(DT);
+      s.setInput('p0', { ax: 0, ay: -1, fp: 2, fr: 1 }); s.step(DT); s.step(DT);
+      s.setInput('p0', { ax: 0, ay: -1, fp: 2, fr: 2 }); s.step(DT);
     }
     s.setInput('p0', { ...h.inp, ax: 1, ay: 0 });
     s.step(DT);
@@ -139,8 +149,8 @@ test('N4 : caisse + hippo sur le bouton lourd, puis victoire', () => {
   s.setInput('p0', { ax: 1, ay: 0, fp: 0, fr: 0 });
   for (let i = 0; i < 60 * 8 && !s.doors.B.open; i++) s.step(DT);
   assert.ok(s.doors.B.open, `charge=${s.plates[1].load}`);
-  s.setInput('p0', { ax: 1, ay: -0.6, fp: 1, fr: 0 }); run(s, 0.4);
-  s.setInput('p0', { ax: 1, ay: -0.6, fp: 1, fr: 1 }); run(s, 0.1);
+  s.setInput('p0', { ax: 1, ay: -1, fp: 1, fr: 0 }); run(s, 0.4);
+  s.setInput('p0', { ax: 1, ay: -1, fp: 1, fr: 1 }); run(s, 0.1);
   s.setInput('p0', { ax: 1, ay: 0, fp: 1, fr: 1 }); run(s, 4);
   assert.ok(s.finished, 'victoire ; x=' + h.x / T);
 });

@@ -187,10 +187,12 @@ test('retenir son prout : on gonfle, on s\'envole… et on explose si on tient t
   assert.ok(h.dead, 'BOUM !');
   // gonfler puis lâcher : méga prout qui passe le mur
   run(s, 1.2);
+  // (au clavier : on gonfle sans direction, puis on lâche en diagonale ↑+→ quand on est bien rouge)
   tp(h, 13, 26); run(s, 0.5);
-  s.setInput('p0', { ax: 0.3, ay: -1, fp: 2, fr: 0 });
-  run(s, 4.2);
-  s.setInput('p0', { ax: 0.3, ay: -1, fp: 2, fr: 1 }); s.step(DT);
+  s.setInput('p0', { ax: 0, ay: 0, fp: 2, fr: 0 });
+  run(s, 4.3);
+  s.setInput('p0', { ax: 1, ay: -1, fp: 2, fr: 0 }); s.step(DT);
+  s.setInput('p0', { ax: 1, ay: -1, fp: 2, fr: 1 }); s.step(DT);
   s.setInput('p0', { ax: 1, ay: 0, fp: 2, fr: 1 });
   run(s, 3);
   assert.ok(!h.dead && h.x > 18 * T, 'passe le mur ' + P(h));
@@ -315,13 +317,13 @@ test('La Plongée : tout le parcours à la nage (rocher, poche d\'air, bouton au
   const swim = (ax, ay, t) => { s.setInput('p0', { ax, ay, fp: h.inp.fp, fr: h.inp.fr }); run(s, t); assert.ok(!h.dead, 'noyé en ' + P(h)); };
   // depuis le départ, on marche jusqu'à l'eau
   swim(1, 0, 5);
-  swim(-0.3, 1, 1.8); swim(1, 0.3, 3.5); swim(0, -1, 1.5); swim(0, 0, 3);    // sous le rocher → poche d'air
+  // (entrées clavier uniquement : 8 directions)
+  swim(0, 1, 1); swim(1, 1, 1.8); swim(1, -1, 1.8); swim(1, -1, 1.8);        // sous le rocher → poche d'air
   assert.ok(h.x > 44 * T && h.x < 47 * T && h.air > 0.95, 'dans la poche ' + P(h));
-  swim(0.3, 1, 0.8); swim(1, 0.2, 3.5); swim(0.6, -1, 1.5); swim(0, 0, 1);  // → de l'autre côté
-  swim(0.3, 1, 2.2); swim(0, 1, 2);                                           // le bouton au fond
+  swim(1, 1, 1); swim(1, 0, 1.8); swim(1, 1, 1.8); swim(1, 1, 1.8);          // → le bouton au fond
   assert.ok(s.doors.A.open, 'porte ouverte');
   swim(0, -1, 3.5); swim(1, 0, 4);
-  fart(s, 'p0', 0.3, -1, 0.5);
+  fart(s, 'p0', 1, -1, 0.5);
   s.setInput('p0', { ax: 1, ay: 0, fp: h.inp.fp, fr: h.inp.fr }); run(s, 4.5);
   assert.ok(s.finished, 'arrivé ' + P(h));
 });
