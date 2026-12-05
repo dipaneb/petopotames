@@ -1,8 +1,8 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
-import { T, buildLevel1 } from './level.js';
-import { buildRiver } from './river/sim.js';
-import { buildIce, buildJungle, buildDam } from './river/tracks.js';
+import { T, buildLevel1 } from './level.js?v=5';
+import { buildRiver } from './river/sim.js?v=5';
+import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=5';
 
 function builder(W, H) {
   const g = [];

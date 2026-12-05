@@ -1,12 +1,12 @@
-import { T } from './level.js';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js';
-import { RiverSim } from './river/sim.js';
-import { RiverRenderer } from './river/render.js';
-import { Sim, COLORS } from './sim.js';
-import { Renderer, unpackHippo } from './render.js';
-import { Controls } from './input.js';
-import { Sfx } from './audio.js';
-import { Host, Client } from './net.js';
+import { T } from './level.js?v=5';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=5';
+import { RiverSim } from './river/sim.js?v=5';
+import { RiverRenderer } from './river/render.js?v=5';
+import { Sim, COLORS } from './sim.js?v=5';
+import { Renderer, unpackHippo } from './render.js?v=5';
+import { Controls } from './input.js?v=5';
+import { Sfx } from './audio.js?v=5';
+import { Host, Client, VERSION } from './net.js?v=5';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -141,7 +141,7 @@ function startHost() {
       const color = freeColor();
       if (color < 0) return false;
       G.roster.push({ id, name, color });
-      G.net.send(id, { t: 'welcome', id, roster: G.roster, phase: G.phase, code: G.code });
+      G.net.send(id, { t: 'welcome', v: VERSION, id, roster: G.roster, phase: G.phase, code: G.code });
       G.net.broadcast({ t: 'roster', roster: G.roster });
       if (G.phase === 'game' && G.sim) G.sim.addPlayer(id, name);
       toast(`${name} a rejoint la partie !`);

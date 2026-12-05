@@ -1,6 +1,6 @@
 // Simulation physique du jeu (tourne chez l'hôte, et en solo).
 // Aucun accès au DOM : testable sous Node.
-import { T } from './level.js';
+import { T } from './level.js?v=5';
 
 export const R = 17;            // rayon d'un hippo
 export const CRATE_H = 19;      // demi-taille d'une caisse

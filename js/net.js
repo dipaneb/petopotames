@@ -1,6 +1,7 @@
 // Réseau pair-à-pair via PeerJS (WebRTC). L'hôte fait tourner la partie,
 // les autres lui envoient leurs commandes et reçoivent l'état du jeu.
 const PREFIX = 'petopotames-v1-';
+export const VERSION = 5;   // à incrémenter à chaque mise à jour (avec les ?v= des imports)
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export function randomCode() {
@@ -42,6 +43,7 @@ export class Host {
       conn.on('data', msg => {
         if (!msg || typeof msg !== 'object') return;
         if (msg.t === 'hello' && !this.conns.has(conn.peer)) {
+          if (msg.v !== VERSION) { conn.send({ t: 'old', v: VERSION }); setTimeout(() => conn.close(), 500); return; }
           this.conns.set(conn.peer, conn);
           const ok = this.h.onJoin(conn.peer, String(msg.name || 'Hippo').slice(0, 14));
           if (!ok) { this.conns.delete(conn.peer); conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); }
@@ -78,10 +80,14 @@ export class Client {
     this.peer.on('open', () => {
       this.conn = this.peer.connect(PREFIX + code.toUpperCase(), { reliable: true });
       this.conn.on('open', () => {
-        this.conn.send({ t: 'hello', name });
+        this.conn.send({ t: 'hello', name, v: VERSION });
       });
       this.conn.on('data', msg => {
-        if (msg && msg.t === 'welcome') { clearTimeout(this.timer); this.h.onOpen(msg); }
+        if (msg && msg.t === 'welcome') {
+          if (msg.v !== VERSION) return this.fail("L'hôte a une ancienne version du jeu : il doit recharger la page (tirer vers le bas) puis recréer la partie.");
+          clearTimeout(this.timer); this.h.onOpen(msg);
+        }
+        else if (msg && msg.t === 'old') this.fail('Ta version du jeu est ancienne : recharge la page (tirer vers le bas ou fermer/rouvrir l\'onglet) puis rejoins à nouveau.');
         else if (msg && msg.t === 'full') this.fail('La partie est pleine (4 hippos max).');
         else if (msg && msg.t === 'bye') this.fail("L'hôte a quitté la partie.");
         else this.h.onMsg(msg);

@@ -1,5 +1,5 @@
 // Rivières 2 à 4 de "La Descente", chacune avec ses mécaniques.
-import { makeTrack } from './sim.js';
+import { makeTrack } from './sim.js?v=5';
 
 const pts = (R, list) => list.map(([x, o]) => R.at(x, o));
 
