@@ -1,0 +1,22 @@
+{
+  "name": "petopotames",
+  "version": "1.0.0",
+  "description": "Jeu coop en ligne de hippos péteurs",
+  "type": "module",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/sim.test.mjs",
+    "serve": "node tests/serve.mjs",
+    "e2e": "node tests/e2e.mjs tests/shots"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "peerjs": "^1.5.5"
+  },
+  "devDependencies": {
+    "peer": "^1.0.2"
+  },
+  "private": true
+}

@@ -1,0 +1,47 @@
+# Pétopotames 🦛💨
+
+Jeu de plateforme coop (1 à 4 joueurs) **en ligne, jouable sur téléphone, tablette et PC** :
+des hippos se propulsent… en pétant.
+
+## Jouer
+- **Solo** : bouton « Solo ».
+- **À plusieurs** : un joueur clique « Créer une partie » et partage le code (ou le lien).
+  Les autres tapent le code et « Rejoindre ». Jusqu'à 4 hippos, on peut rejoindre en cours de partie.
+
+L'hôte fait tourner la partie dans son navigateur. Les autres s'y connectent en pair-à-pair (WebRTC via PeerJS).
+Il n'y a aucun serveur à héberger. L'hôte doit garder l'écran allumé et la page ouverte.
+
+## Contrôles
+| | Tactile | Clavier | Manette |
+|---|---|---|---|
+| Marcher / viser | joystick (moitié gauche de l'écran) | flèches / ZQSD / WASD | stick gauche |
+| Prout | bouton PROUT (moitié droite) | Espace / J / K | A / B / X / Y |
+
+Maintenir le bouton PROUT charge un plus gros prout. Il part dans la direction visée, et sans direction il part vers le haut.
+
+## Mécaniques
+- **Propulsion** : petit prout rapide ou gros prout chargé. Le hippo est propulsé vers où on vise.
+- **Jauge de gaz** : chaque prout en consomme. Elle se recharge au sol, et les 🫘 haricots la remplissent d'un coup.
+- **Le souffle** : un prout pousse les autres hippos et les caisses, ce qui permet de propulser un copain.
+- **Gros prout** (charge ≥ 55 %) : casse les murs fissurés. Il faut tourner les fesses vers le mur.
+- **Caisses** à pousser, **boutons** et **portes**. Le bouton lourd demande un poids de 2 : 2 hippos, hippo + caisse ou des hippos empilés. Une fois activé, il reste enclenché.
+- On peut **monter sur les autres hippos**.
+- **Plateformes traversables** par le dessous (↓ pour descendre).
+- **Dangers** : pics et acide. On réapparaît au dernier **checkpoint**, qui est partagé par l'équipe.
+- **Melons dorés** à collecter (3).
+- **Arrivée** : tous les hippos doivent être dans le bain de boue en même temps. L'écran de fin affiche les stats et le « Champion du prout ».
+
+## Développement
+Aucune étape de build : HTML + modules JS + Canvas 2D, sons synthétisés en Web Audio.
+
+```bash
+npm install
+npm test            # tests de la physique (node --test)
+npm run serve       # http://127.0.0.1:8080 + serveur PeerJS local sur :9000
+npm run e2e         # test multijoueur bout-en-bout (Playwright, 4 navigateurs)
+```
+Pour jouer en local avec le serveur PeerJS local, ouvrir `http://127.0.0.1:8080/?peerhost=127.0.0.1&peerport=9000`.
+Sans ces paramètres, c'est le serveur public gratuit de PeerJS qui est utilisé.
+
+Fichiers : `js/sim.js` (physique et règles), `js/level.js` (niveau), `js/render.js` (dessin),
+`js/net.js` (réseau), `js/input.js` (contrôles), `js/audio.js` (sons), `js/main.js` (interface).
