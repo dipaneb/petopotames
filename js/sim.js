@@ -23,7 +23,8 @@ const PUFF_OVER = 2.2;          // temps max complètement gonflé avant… BOUM
 const LIFT_V = 190;             // vitesse de montée max d'un ballon
 const ROPE = 210;               // longueur de la corde (niveau « attachés »)
 const AIR_TIME = 10;            // secondes sous l'eau avant de manquer d'air
-const FIRE_TIME = 10;           // piment : prouts de feu pendant 10 s
+const FIRE_TIME = 10;
+const AIM_GRACE = 0.15;         // on lâche la direction juste avant PROUT : la visée est gardée un court instant           // piment : prouts de feu pendant 10 s
 const SUB = 3;
 export { COLORS } from './skins.js?v=8';
 
@@ -317,8 +318,9 @@ export class Sim {
     const inp = h.inp;
     const gd = h.gdir || 1;
     const mag = Math.hypot(inp.ax, inp.ay);
+    h.aimT = mag > 0.3 ? 0 : (h.aimT || 0) + dt;
     if (mag > 0.3) { h.aimX = inp.ax / mag; h.aimY = inp.ay / mag; }
-    else { h.aimX = 0; h.aimY = -gd; }
+    else if (!(h.charging && h.aimT <= AIM_GRACE)) { h.aimX = 0; h.aimY = -gd; }
     const gmax = h.gold ? GOLD_MAX : GAS_MAX;
     const S = SIZES[h.size];
 

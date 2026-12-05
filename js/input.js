@@ -8,7 +8,9 @@ export class Controls {
     this.touchMode = matchMedia('(pointer: coarse)').matches;
     this.joy = null;      // {id, ox, oy, x, y}
     this.btnTouch = null;
-    this.padHeld = false;
+    this.padHeld = false; this.padMenu = false;
+    this.onMenu = null;   // bouton Start/Select de la manette
+    this.lastAim = { x: 0, y: -1, t: 0 };
     this.changed = true;
     this.enabled = false;
 
@@ -100,6 +102,7 @@ export class Controls {
       if (Math.hypot(ax, ay) < 0.2) { ax = 0; ay = 0; }
     }
     if (this.pad) { ax = this.pad.ax || ax; ay = this.pad.ay || ay; }
+    if (Math.hypot(ax, ay) > 0.3) this.lastAim = { x: ax, y: ay, t: performance.now() };
     if (Math.abs(ax - this.ax) > 0.04 || Math.abs(ay - this.ay) > 0.04 || (ax === 0) !== (this.ax === 0) || (ay === 0) !== (this.ay === 0)) {
       this.ax = ax; this.ay = ay; this.changed = true;
     }
@@ -111,7 +114,14 @@ export class Controls {
     if (!p) { this.pad = null; return; }
     let ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     if (Math.hypot(ax, ay) < 0.25) { ax = 0; ay = 0; }
+    // Croix directionnelle (manettes standard : 12 haut, 13 bas, 14 gauche, 15 droite)
+    const on = i => !!(p.buttons[i] && p.buttons[i].pressed);
+    const dx = (on(15) ? 1 : 0) - (on(14) ? 1 : 0), dy = (on(13) ? 1 : 0) - (on(12) ? 1 : 0);
+    if (dx || dy) { ax = dx; ay = dy; }
     this.pad = { ax, ay };
+    const menu = on(9) || on(8);
+    if (menu && !this.padMenu && this.onMenu) this.onMenu();
+    this.padMenu = menu;
     const b = p.buttons.some((b, i) => [0, 1, 2, 3, 5, 7].includes(i) && b.pressed);
     if (b && !this.padHeld) { this.padHeld = true; this.press(); }
     if (!b && this.padHeld) { this.padHeld = false; this.release(); }

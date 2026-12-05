@@ -6,8 +6,11 @@ import { LEVELS } from '../js/levels.js';
 import { T } from '../js/level.js';
 
 const DT = 1 / 60;
+// KEYS=1 : seulement ce qu'on peut faire au clavier (8 directions, pas d'angle intermédiaire)
+const KEYS = !!process.env.KEYS;
+const XS = KEYS ? [-1, 0, 1] : [-1, -0.6, -0.3, 0, 0.3, 0.6, 1];
 const AIMS = [];
-for (const ax of [-1, -0.6, -0.3, 0, 0.3, 0.6, 1]) for (const ay of [-1, -0.6, -0.25, 0]) if (ax || ay) AIMS.push([ax, ay]);
+for (const ax of XS) for (const ay of (KEYS ? [-1, 0] : [-1, -0.6, -0.25, 0])) if (ax || ay) AIMS.push([ax, ay]);
 const HOLDS = [0, 0.25, 0.5, 0.75, 1];
 
 export function makeSim(idx, { openDoors = false, noCracks = false } = {}) {
@@ -57,14 +60,14 @@ export function act(s, h, a) {
     s.setInput('p', { ax: 0, ay: 0, fp, fr });
   } else if (a[0] === 'chain') {
     // prouts enchaînés : on recharge pendant la montée
-    const [, ax, n, hold] = a;
+    const [, ax, n, hold, steer] = a;
     for (let k = 0; k < n; k++) {
       s.setInput('p', { ax, ay: -1, fp: ++fp, fr });
       for (let i = 0; i < hold * 60; i++) s.step(DT);
       s.setInput('p', { ax, ay: -1, fp, fr: ++fr }); s.step(DT);
       if (h.dead) return null;
     }
-    s.setInput('p', { ax: Math.sign(ax), ay: 0, fp, fr });
+    s.setInput('p', { ax: steer ?? Math.sign(ax), ay: 0, fp, fr });
   } else if (a[0] === 'puff') {
     // retenir son prout : on gonfle, on dérive, puis on lâche
     const [, ax, secs] = a;
@@ -72,6 +75,15 @@ export function act(s, h, a) {
     for (let i = 0; i < secs * 60; i++) { s.step(DT); if (h.dead) return null; }
     s.setInput('p', { ax, ay: -1, fp, fr: ++fr }); s.step(DT);
     s.setInput('p', { ax: Math.sign(ax), ay: 0, fp, fr });
+  } else if (a[0] === 'fsteer') {
+    // Clavier : prout dans une des 8 directions, puis on se dirige en l'air avec ← / → (après un délai)
+    const [, ax, ay, hold, steer, delay] = a;
+    s.setInput('p', { ax, ay, fp: ++fp, fr });
+    for (let i = 0; i < hold * 60; i++) s.step(DT);
+    s.setInput('p', { ax, ay, fp, fr: ++fr }); s.step(DT);
+    s.setInput('p', { ax: 0, ay: 0, fp, fr });
+    for (let i = 0; i < delay * 60; i++) { s.step(DT); if (h.dead) return null; }
+    s.setInput('p', { ax: steer, ay: 0, fp, fr });
   } else if (a[0] === 'wait') {
     for (let i = 0; i < a[1] * 60; i++) { s.step(DT); if (h.dead) return null; }
   } else {
@@ -99,9 +111,12 @@ function actions({ doubles = true, waits = false, swim = false, triples = false,
   if (waits) out.push(['wait', 0.7], ['wait', 1.5], ['wait', 3]);
   if (swim) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const d of [0.5, 1.2]) out.push(['swim', ax, ay, d]);
   for (const [ax, ay] of AIMS) for (const hold of HOLDS) out.push(['fart', ax, ay, hold]);
-  if (doubles) for (const ax of [-0.5, 0, 0.5]) for (const ax2 of [-1, -0.5, 0, 0.5, 1]) out.push(['fart', ax, -1, 0.6, [ax2, -1, 0.6]]);
-  if (puff) for (const ax of [0, 0.5, 1, -0.5, -1]) for (const secs of [2.6, 3.4, 4.2]) out.push(['puff', ax, secs]);
-  if (triples) for (const ax of [-0.6, -0.3, 0, 0.3, 0.6]) for (const n of [3, 4, 5]) for (const hold of [0.5, 0.9]) out.push(['chain', ax, n, hold]);
+  // au clavier, l'angle intermédiaire s'obtient en se dirigeant en l'air après le prout
+  if (KEYS) for (const ax of [-1, 0, 1]) for (const steer of [-1, 1]) if (steer !== ax) for (const hold of [0.5, 1]) for (const delay of [0, 0.25]) out.push(['fsteer', ax, -1, hold, steer, delay]);
+  if (doubles) for (const ax of (KEYS ? [-1, 0, 1] : [-0.5, 0, 0.5])) for (const ax2 of (KEYS ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1])) out.push(['fart', ax, -1, 0.6, [ax2, -1, 0.6]]);
+  if (puff) for (const ax of (KEYS ? [0, 1, -1] : [0, 0.5, 1, -0.5, -1])) for (const secs of [2.6, 3.4, 4.2]) out.push(['puff', ax, secs]);
+  if (triples) for (const ax of (KEYS ? [-1, 0, 1] : [-0.6, -0.3, 0, 0.3, 0.6])) for (const n of [3, 4, 5]) for (const hold of [0.5, 0.9]) out.push(['chain', ax, n, hold]);
+  if (triples && KEYS) for (const steer of [-1, 1]) for (const n of [3, 4, 5]) for (const hold of [0.5, 0.9]) out.push(['chain', 0, n, hold, steer]);
   return out;
 }
 

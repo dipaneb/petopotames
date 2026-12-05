@@ -615,7 +615,9 @@ function echoAim(s) {
   return { ...s, h: s.h.map(h => {
     if (h[0] !== G.myId) return h;
     const r = h.slice();
+    const la = controls.lastAim, lm = Math.hypot(la.x, la.y);
     if (mag > 0.3) { r[9] = Math.round(controls.ax / mag * 100); r[10] = Math.round(controls.ay / mag * 100); }
+    else if ((r[8] & 4) && performance.now() - la.t < 150) { r[9] = Math.round(la.x / lm * 100); r[10] = Math.round(la.y / lm * 100); }
     else if (!isRiver()) { r[9] = 0; r[10] = (r[8] & 16) ? 100 : -100; }
     return r;
   }) };
@@ -935,15 +937,19 @@ const onResize = () => { platRenderer.resize(); riverRenderer.resize(); checkOri
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
 document.addEventListener('touchstart', () => sfx.unlock(), { passive: true });
+// Échap (ou Start sur la manette) : ouvre / referme le menu
+function toggleMenu() {
+  if (G.phase !== 'game') return;
+  if (ui === null) $('btn-menu').click();
+  else if (ui === 'menu') show(G.winShown ? 'win' : null);
+  else if (ui === 'settings') $('set-ok').click();
+  else if (ui === 'howto') $('h-ok').click();
+}
+controls.onMenu = toggleMenu;
 document.addEventListener('keydown', e => {
   sfx.unlock();
-  if (e.code === 'Escape' && G.phase === 'game') {
-    if (ui === null) show('menu');
-    else if (ui === 'menu') show(G.winShown ? 'win' : null);
-    else if (ui === 'settings') $('set-ok').click();
-    else if (ui === 'howto') $('h-ok').click();
-  }
+  if (e.code === 'Escape') toggleMenu();
 });
 
 // Pour les tests automatisés
-window.__ptp = { G, get level() { return level; }, T, loadLevel, prefs, sfx, tips };
+window.__ptp = { G, get level() { return level; }, T, loadLevel, prefs, sfx, tips, applyPrefs, controls };
