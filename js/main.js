@@ -137,6 +137,7 @@ function startHost() {
       renderLobby();
     },
     onJoin: (id, name) => {
+      if (!G.net || G.role !== 'host') return false;
       const color = freeColor();
       if (color < 0) return false;
       G.roster.push({ id, name, color });
@@ -149,6 +150,7 @@ function startHost() {
       return true;
     },
     onLeave: id => {
+      if (!G.net || G.role !== 'host') return;
       const p = G.roster.find(p => p.id === id);
       G.roster = G.roster.filter(p => p.id !== id);
       if (G.sim) G.sim.removePlayer(id);
@@ -280,6 +282,15 @@ function playEvent(e) {
     case 'cp': sfx.checkpoint(); break;
     case 'break': sfx.breakWall(); break;
     case 'fire': sfx.fire(); break;
+    case 'geyser': sfx.breakWall(); break;
+    case 'boost': sfx.bean(); break;
+    case 'chili': sfx.melon(); sfx.fire(); break;
+    case 'croc': sfx.die(); break;
+    case 'boing': case 'bonk': sfx.plate(); break;
+    case 'splash': case 'fall': sfx.noiseHit(0.25, 1500, 0.25); break;
+    case 'beep': sfx.tone('square', 440, 440, 0.15, 0.15); break;
+    case 'go': sfx.tone('square', 880, 880, 0.3, 0.2); break;
+    case 'finish': sfx.checkpoint(); break;
     case 'door': sfx.door(); break;
     case 'plate': sfx.plate(); break;
     case 'win': sfx.win(); break;

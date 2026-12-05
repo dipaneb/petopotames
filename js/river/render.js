@@ -1,5 +1,12 @@
 // Rendu vue de dessus de "La Descente".
-import { HR, centerY, widthAt, speedAt, crocY, unpackRiverHippo, GAS_MAX } from './sim.js';
+import { HR, centerY, widthAt, speedAt, crocY, unpackRiverHippo, GAS_MAX, gateCenter, geyserState } from './sim.js';
+
+const THEMES = {
+  river: { ground: '#6cbf4f', sand: '#e8d49a', water: '#3aa0d8', tree: ['#3f8f3a', '#4aa040'], barrel: 'wood' },
+  ice: { ground: '#eef6fb', sand: '#cfe3ee', water: '#2f7fb8', tree: ['#2f6b4f', '#3a7d5c'], barrel: 'ice' },
+  jungle: { ground: '#2f8a3a', sand: '#7a5a34', water: '#2aa39a', tree: ['#1f6b2a', '#3f9a2f'], barrel: 'wood' },
+  dam: { ground: '#9aa0a6', sand: '#6f757c', water: '#5a8fa8', tree: ['#5f7f4f', '#6f8f5a'], barrel: 'wood' },
+};
 import { COLORS } from '../sim.js';
 
 const WORDS = ['PROUT !', 'PRRRT', 'POUET', 'BRAAAP', 'FRRRT', 'BLOUB'];
@@ -14,6 +21,7 @@ export class RiverRenderer {
   }
   setLevel(level) {
     this.level = level;
+    this.th = THEMES[level.theme] || THEMES.river;
     this.cam = { x: level.startX, y: centerY(level, level.startX), z: 1, init: false };
     this.parts = []; this.texts = [];
     // arbres décoratifs sur les rives (positions fixes)
@@ -42,7 +50,7 @@ export class RiverRenderer {
       const n = 8 + Math.round(16 * e.c);
       for (let i = 0; i < n; i++) {
         const a = Math.atan2(-e.dy, -e.dx) + rnd(-0.7, 0.7), sp = rnd(60, 180 + 300 * e.c);
-        this.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(6, 10 + 8 * e.c), gr: rnd(16, 34), life: rnd(0.8, 1.4 + e.c), age: 0, col: Math.random() < 0.5 ? [150, 190, 70] : [190, 170, 80], kind: 'gas' });
+        this.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(6, 10 + 8 * e.c), gr: rnd(16, 34), life: rnd(0.8, 1.4 + e.c), age: 0, col: e.f ? (Math.random() < 0.5 ? [255, 120, 30] : [255, 210, 60]) : (Math.random() < 0.5 ? [150, 190, 70] : [190, 170, 80]), kind: 'gas' });
       }
       // bulles dans l'eau
       for (let i = 0; i < 6; i++) this.parts.push({ x: e.x + rnd(-10, 10), y: e.y + rnd(-10, 10), vx: rnd(-30, 30), vy: rnd(-30, 30), r: rnd(2, 4), gr: 2, life: rnd(0.5, 1), age: 0, col: [230, 250, 255], kind: 'bubble' });
@@ -67,6 +75,13 @@ export class RiverRenderer {
       this.texts.push({ x: e.x, y: e.y - 20, txt: e.t === 'melon' ? '+1 🍈' : 'Gaz à fond !', life: 1, age: 0, s: 14 });
     } else if (e.t === 'finish') {
       this.texts.push({ x: e.x, y: e.y - 40, txt: `${PLACES[e.place] || e.place + 'e'} ! 🏁`, life: 2, age: 0, s: 26 });
+    } else if (e.t === 'geyser') {
+      this.splash(e.x, e.y, 30); this.shake = 10;
+      this.texts.push({ x: e.x, y: e.y - 40, txt: 'PSCHIIIT !', life: 1, age: 0, s: 22 });
+    } else if (e.t === 'boost') {
+      this.texts.push({ x: e.x, y: e.y - 30, txt: 'TURBO !', life: 0.8, age: 0, s: 18 });
+    } else if (e.t === 'chili') {
+      this.texts.push({ x: e.x, y: e.y - 30, txt: '🌶️ PROUTS DE FEU !', life: 1.4, age: 0, s: 20 });
     } else if (e.t === 'gassed') {
       // rien de plus : le nuage suffit
     }
@@ -100,7 +115,7 @@ export class RiverRenderer {
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.fillStyle = '#6cbf4f'; ctx.fillRect(0, 0, this.w, this.h);
+    ctx.fillStyle = this.th.ground; ctx.fillRect(0, 0, this.w, this.h);
     ctx.save();
     ctx.translate(this.w / 2 + sx, this.h / 2 + sy); ctx.scale(zz, zz); ctx.translate(-this.cam.x, -this.cam.y);
     const x0 = this.cam.x - vw / 2 - 100, x1 = this.cam.x + vw / 2 + 100;
@@ -111,7 +126,7 @@ export class RiverRenderer {
     for (const t of this.trees) {
       if (t.x < x0 - 60 || t.x > x1 + 60) continue;
       ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.beginPath(); ctx.arc(t.x + 8, t.y + 8, t.r, 0, 7); ctx.fill();
-      ctx.fillStyle = t.k < 0.5 ? '#3f8f3a' : '#4aa040'; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fill();
+      ctx.fillStyle = this.th.tree[t.k < 0.5 ? 0 : 1]; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(t.x - t.r * 0.3, t.y - t.r * 0.3, t.r * 0.5, 0, 7); ctx.fill();
     }
     // tourbillons
@@ -130,6 +145,7 @@ export class RiverRenderer {
       }
       ctx.restore();
     }
+    this.drawMechanics(x0, x1, rt, snap);
     // rochers
     for (const r of L.rocks) {
       if (r.x < x0 - r.r || r.x > x1 + r.r) continue;
@@ -157,6 +173,11 @@ export class RiverRenderer {
     // tonneaux
     for (const b of snap.br) {
       if (b[0] < x0 || b[0] > x1) continue;
+      if (this.th.barrel === 'ice') {
+        ctx.fillStyle = 'rgba(220,245,255,0.95)'; ctx.fillRect(b[0] - 17, b[1] - 17, 34, 34);
+        ctx.strokeStyle = '#8fc3e0'; ctx.lineWidth = 3; ctx.strokeRect(b[0] - 17, b[1] - 17, 34, 34);
+        continue;
+      }
       ctx.fillStyle = '#9c6a35'; ctx.beginPath(); ctx.arc(b[0], b[1], 18, 0, 7); ctx.fill();
       ctx.strokeStyle = '#5b3a1a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[0], b[1], 13, 0, 7); ctx.stroke();
       ctx.beginPath(); ctx.arc(b[0], b[1], 6, 0, 7); ctx.stroke();
@@ -185,13 +206,13 @@ export class RiverRenderer {
     for (let x = Math.floor(x0 / 20) * 20; x <= x1 + 20; x += 20) xs.push(x);
     const top = x => centerY(L, x) - widthAt(L, x) / 2, bot = x => centerY(L, x) + widthAt(L, x) / 2;
     // sable
-    ctx.fillStyle = '#e8d49a';
+    ctx.fillStyle = this.th.sand;
     ctx.beginPath();
     xs.forEach((x, i) => i ? ctx.lineTo(x, top(x) - 26) : ctx.moveTo(x, top(x) - 26));
     for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], bot(xs[i]) + 26);
     ctx.closePath(); ctx.fill();
     // eau
-    ctx.fillStyle = '#3aa0d8';
+    ctx.fillStyle = this.th.water;
     ctx.beginPath();
     xs.forEach((x, i) => i ? ctx.lineTo(x, top(x)) : ctx.moveTo(x, top(x)));
     for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(xs[i], bot(xs[i]));
@@ -226,6 +247,101 @@ export class RiverRenderer {
       }
       ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(wx - 4, top(wx), 6, bot(wx) - top(wx));
     }
+  }
+
+  drawMechanics(x0, x1, rt, snap) {
+    const ctx = this.ctx, L = this.level;
+    // glace
+    for (const [a, b] of L.ice) {
+      if (b < x0 || a > x1) continue;
+      ctx.fillStyle = 'rgba(225,245,255,0.92)';
+      ctx.beginPath();
+      const xa = Math.max(a, x0), xb = Math.min(b, x1);
+      for (let x = xa; x <= xb; x += 20) ctx.lineTo(x, centerY(L, x) - widthAt(L, x) / 2);
+      for (let x = xb; x >= xa; x -= 20) ctx.lineTo(x, centerY(L, x) + widthAt(L, x) / 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(140,190,220,0.8)'; ctx.lineWidth = 2;
+      for (let x = Math.ceil(xa / 120) * 120; x < xb; x += 120) {
+        const c = centerY(L, x), h = widthAt(L, x) / 2;
+        ctx.beginPath(); ctx.moveTo(x, c - h * 0.8); ctx.lineTo(x + 30, c - h * 0.2); ctx.lineTo(x - 10, c + h * 0.3); ctx.lineTo(x + 25, c + h * 0.8); ctx.stroke();
+      }
+    }
+    // algues
+    for (const al of L.algae) {
+      if (al.x < x0 - al.r || al.x > x1 + al.r) continue;
+      ctx.fillStyle = 'rgba(60,120,40,0.55)'; ctx.beginPath(); ctx.arc(al.x, al.y, al.r, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(40,100,30,0.9)'; ctx.lineWidth = 4;
+      for (let i = 0; i < 10; i++) {
+        const a = i * 0.63, rr = al.r * (0.3 + (i % 3) * 0.2);
+        ctx.beginPath(); ctx.moveTo(al.x + Math.cos(a) * rr, al.y + Math.sin(a) * rr);
+        ctx.quadraticCurveTo(al.x + Math.cos(a + 0.4) * rr + Math.sin(this.time * 2 + i) * 6, al.y + Math.sin(a + 0.4) * rr, al.x + Math.cos(a + 0.8) * rr * 1.1, al.y + Math.sin(a + 0.8) * rr * 1.1);
+        ctx.stroke();
+      }
+    }
+    // flèches turbo
+    for (const bo of L.boosts) {
+      if (bo.x < x0 - 60 || bo.x > x1 + 60) continue;
+      ctx.save(); ctx.translate(bo.x, bo.y); ctx.rotate(bo.dir);
+      ctx.fillStyle = 'rgba(255,215,60,0.35)'; ctx.beginPath(); ctx.arc(0, 0, 48, 0, 7); ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const k = ((this.time * 2 + i / 3) % 1);
+        ctx.fillStyle = `rgba(255,230,90,${0.4 + 0.6 * (1 - Math.abs(k - 0.5) * 2)})`;
+        const x = -30 + i * 22;
+        ctx.beginPath(); ctx.moveTo(x, -20); ctx.lineTo(x + 18, 0); ctx.lineTo(x, 20); ctx.lineTo(x + 8, 0); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // geysers
+    for (const g of L.geysers) {
+      if (g.x < x0 - 80 || g.x > x1 + 80) continue;
+      const st = geyserState(g, rt);
+      ctx.fillStyle = st === 2 ? 'rgba(255,255,255,0.9)' : 'rgba(40,90,120,0.35)';
+      ctx.beginPath(); ctx.arc(g.x, g.y, g.r * (st === 2 ? 1.1 : 0.8), 0, 7); ctx.fill();
+      if (st >= 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let i = 0; i < 8; i++) {
+          const a = i * 0.8 + this.time * 3, rr = g.r * 0.6 * ((this.time * 2 + i * 0.3) % 1);
+          ctx.beginPath(); ctx.arc(g.x + Math.cos(a) * rr, g.y + Math.sin(a) * rr, 4 + (st === 2 ? 6 : 0), 0, 7); ctx.fill();
+        }
+      }
+      if (st === 2) {
+        ctx.fillStyle = 'rgba(220,245,255,0.85)';
+        for (let i = 0; i < 6; i++) { const a = i * 1.05 + this.time * 5; ctx.beginPath(); ctx.arc(g.x + Math.cos(a) * 30, g.y + Math.sin(a) * 30 - 10, 18, 0, 7); ctx.fill(); }
+      }
+    }
+    // barrages
+    for (const gt of L.gates) {
+      if (gt.x < x0 - 40 || gt.x > x1 + 40) continue;
+      const c = centerY(L, gt.x), half = widthAt(L, gt.x) / 2, gy = gateCenter(L, gt, rt);
+      for (const [ya, yb] of [[c - half - 40, gy - gt.gap / 2], [gy + gt.gap / 2, c + half + 40]]) {
+        ctx.fillStyle = '#8d939a'; ctx.fillRect(gt.x - 14, ya, 28, yb - ya);
+        ctx.fillStyle = '#ffd23c';
+        for (let y = ya; y < yb - 10; y += 28) ctx.fillRect(gt.x - 14, y, 28, 12);
+        ctx.fillStyle = '#e04b4b'; ctx.beginPath(); ctx.arc(gt.x, yb === gy - gt.gap / 2 ? yb - 6 : ya + 6, 7, 0, 7); ctx.fill();
+      }
+    }
+    // tourniquets
+    for (const p of L.paddles) {
+      if (p.x < x0 - p.len || p.x > x1 + p.len) continue;
+      const a = p.speed * rt;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a);
+      ctx.fillStyle = 'rgba(0,30,60,0.25)'; ctx.fillRect(-p.len + 6, -4, p.len * 2, 20); ctx.fillRect(-4, -p.len + 6, 20, p.len * 2);
+      ctx.fillStyle = '#a0662f'; ctx.fillRect(-p.len, -10, p.len * 2, 20); ctx.fillRect(-10, -p.len, 20, p.len * 2);
+      ctx.fillStyle = '#e04b4b';
+      for (const e of [-1, 1]) { ctx.fillRect(e * p.len - 8, -10, 16, 20); ctx.fillRect(-10, e * p.len - 8, 20, 16); }
+      ctx.fillStyle = '#5b3a1a'; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    // piments
+    (L.chilis || []).forEach((c, i) => {
+      if (!snap.ch || !snap.ch[i] || c.x < x0 || c.x > x1) return;
+      const bob = Math.sin(this.time * 4 + i) * 3;
+      ctx.fillStyle = 'rgba(255,120,60,0.35)'; ctx.beginPath(); ctx.arc(c.x, c.y, 18 + bob, 0, 7); ctx.fill();
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(0.6);
+      ctx.fillStyle = '#e0301e'; ctx.beginPath(); ctx.ellipse(0, 2, 6, 14, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3f8f3a'; ctx.fillRect(-3, -15, 6, 6);
+      ctx.restore();
+    });
   }
 
   drawLines(L) {
@@ -296,7 +412,7 @@ export class RiverRenderer {
     const dark = shade(col, -0.3);
     ctx.lineWidth = 11;
     for (let i = 0; i < 8; i++) {
-      ctx.strokeStyle = i % 2 ? '#fff' : (h.stun ? '#999' : col);
+      ctx.strokeStyle = i % 2 ? (h.fire ? '#ffd23c' : '#fff') : (h.stun ? '#999' : (h.fire ? '#ff5a1f' : col));
       ctx.beginPath(); ctx.arc(0, 0, HR - 5, i * Math.PI / 4, (i + 1) * Math.PI / 4 + 0.02); ctx.stroke();
     }
     // hippo vu de dessus : derrière (fesses) à l'arrière, tête vers l'avant

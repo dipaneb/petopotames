@@ -15,8 +15,37 @@ const AFTER_FIRST = 25;            // secondes laissées aux retardataires
 const fartCost = c => COST_MIN + COST_VAR * c;
 
 // ---------------------------------------------------------------- Le parcours
+// Construit la géométrie d'une rivière à partir de tronçons.
+// Un tronçon : longueur, virage (dy), largeur, vitesse du courant, ice (glace : pas de courant, ça glisse)
+export function makeTrack(name, theme, sections) {
+  const n = Math.ceil(sections.reduce((a, s) => a + s.len, 0) / STEP) + 1;
+  const cy = new Float32Array(n), w = new Float32Array(n), v = new Float32Array(n);
+  let x0 = 0, y0 = 0, w0 = sections[0].w, v0 = sections[0].v;
+  const smooth = t => t * t * (3 - 2 * t);
+  const ice = [];
+  for (const s of sections) {
+    const i0 = Math.round(x0 / STEP), i1 = Math.round((x0 + s.len) / STEP);
+    for (let i = i0; i <= i1 && i < n; i++) {
+      const t = (i - i0) / Math.max(1, i1 - i0), k = smooth(t);
+      cy[i] = y0 + s.dy * k;
+      w[i] = w0 + (s.w - w0) * smooth(Math.min(1, t * 3));
+      v[i] = v0 + (s.v - v0) * smooth(Math.min(1, t * 3));
+    }
+    if (s.ice) ice.push([x0 + 60, x0 + s.len - 60]);
+    x0 += s.len; y0 += s.dy; w0 = s.w; v0 = s.v;
+  }
+  const R = {
+    kind: 'river', name, theme, step: STEP, n, cy, w, v, length: x0, ice,
+    startX: 360, finishX: x0 - 700,
+    rocks: [], whirlpools: [], crocs: [], waterfalls: [], beans: [], melons: [], barrels: [], signs: [],
+    paddles: [], gates: [], geysers: [], boosts: [], algae: [], chilis: [],
+  };
+  R.at = (x, off) => ({ x, y: centerY(R, x) + off * widthAt(R, x) / 2 });
+  R.croc = c => ({ ...c, y0: centerY(R, c.x), half: widthAt(R, c.x) / 2 });
+  return R;
+}
+
 export function buildRiver() {
-  // Tronçons : longueur, virage (décalage vertical), largeur, vitesse du courant
   const sections = [
     { len: 1300, dy: 0, w: 560, v: 70 },        // bassin de départ
     { len: 900, dy: 220, w: 470, v: 150 },
@@ -32,27 +61,8 @@ export function buildRiver() {
     { len: 1600, dy: -100, w: 500, v: 170 },    // dernière ligne droite
     { len: 900, dy: 0, w: 640, v: 50 },         // bassin d'arrivée
   ];
-  const n = Math.ceil(sections.reduce((a, s) => a + s.len, 0) / STEP) + 1;
-  const cy = new Float32Array(n), w = new Float32Array(n), v = new Float32Array(n);
-  let x0 = 0, y0 = 0, w0 = sections[0].w, v0 = sections[0].v;
-  const smooth = t => t * t * (3 - 2 * t);
-  for (const s of sections) {
-    const i0 = Math.round(x0 / STEP), i1 = Math.round((x0 + s.len) / STEP);
-    for (let i = i0; i <= i1 && i < n; i++) {
-      const t = (i - i0) / Math.max(1, i1 - i0), k = smooth(t);
-      cy[i] = y0 + s.dy * k;
-      w[i] = w0 + (s.w - w0) * smooth(Math.min(1, t * 3));
-      v[i] = v0 + (s.v - v0) * smooth(Math.min(1, t * 3));
-    }
-    x0 += s.len; y0 += s.dy; w0 = s.w; v0 = s.v;
-  }
-  const length = x0;
-  const R = {
-    kind: 'river', name: 'La Rivière Folle', step: STEP, n, cy, w, v, length,
-    startX: 360, finishX: length - 700,
-  };
-  const at = (x, off) => ({ x, y: centerY(R, x) + off * widthAt(R, x) / 2 });
-
+  const R = makeTrack('La Rivière Folle', 'river', sections);
+  const at = R.at, length = R.length;
   // Obstacles et bonus (off = position latérale, -1 rive haute, +1 rive basse)
   R.rocks = [
     [1700, -0.35, 34], [2050, 0.4, 40], [2350, -0.1, 30], [2700, 0.45, 36], [2900, -0.5, 30],
@@ -69,7 +79,7 @@ export function buildRiver() {
     { x: 7650, amp: 0.75, speed: 1.4, phase: 2 },
     { x: 8200, amp: 0.7, speed: 1.0, phase: 4 },
     { x: 12800, amp: 0.7, speed: 1.3, phase: 1 },
-  ].map(c => ({ ...c, y0: centerY(R, c.x), half: widthAt(R, c.x) / 2 }));
+  ].map(R.croc);
   R.waterfalls = [4450, 11650];
   R.beans = [[1500, 0.3], [2550, -0.3], [3300, 0], [4900, 0.3], [6000, -0.55], [7400, 0.3],
     [8800, 0], [9900, -0.3], [10400, 0.3], [12100, 0]].map(([x, o]) => at(x, o));
@@ -86,6 +96,9 @@ export function centerY(R, x) { const f = idxOf(R, x), i = f | 0, t = f - i; ret
 export function widthAt(R, x) { const f = idxOf(R, x), i = f | 0, t = f - i; return R.w[i] + (R.w[i + 1] - R.w[i]) * t; }
 export function speedAt(R, x) { const f = idxOf(R, x), i = f | 0, t = f - i; return R.v[i] + (R.v[i + 1] - R.v[i]) * t; }
 export function slopeAt(R, x) { return (centerY(R, x + 10) - centerY(R, x - 10)) / 20; }
+export function iceAt(R, x) { return R.ice.some(([a, b]) => x > a && x < b); }
+export function gateCenter(R, g, t) { return centerY(R, g.x) + Math.sin(t * g.speed + g.phase) * g.amp * widthAt(R, g.x) / 2; }
+export function geyserState(g, t) { const p = ((t + g.phase) % g.period + g.period) % g.period; return p > g.period - 0.55 ? 2 : p > g.period - 1.7 ? 1 : 0; }
 export function crocY(c, t) { return c.y0 + Math.sin(t * c.speed + c.phase) * c.amp * c.half; }
 
 // ---------------------------------------------------------------- Simulation
@@ -108,6 +121,7 @@ export class RiverSim {
     this.firstFinish = null;
     this.beans = L.beans.map(b => ({ ...b, t: 0 }));
     this.melons = L.melons.map(m => ({ ...m, taken: false }));
+    this.chilis = (L.chilis || []).map(c => ({ ...c, t: 0 }));
     this.barrels = L.barrels.map(b => ({ kind: 'barrel', x: b.x, y: b.y, vx: 0, vy: 0, r: BR, m: 0.7 }));
     const old = this.hippos;
     this.hippos = [];
@@ -118,7 +132,7 @@ export class RiverSim {
     if (this.hippos.find(h => h.id === id)) return;
     const h = {
       kind: 'hippo', id, name, x: 0, y: 0, vx: 0, vy: 0, r: HR, m: 1, ang: 0, spin: 0,
-      gas: GAS_MAX, charging: false, charge: 0, stun: 0, inv: 0, air: 0, done: false, place: 0, finishT: 0,
+      gas: GAS_MAX, charging: false, charge: 0, stun: 0, inv: 0, air: 0, fire: 0, boostCd: 0, done: false, place: 0, finishT: 0,
       inp: { ax: 0, ay: 0, fp: 0, fr: 0 }, seenP: 0, seenR: 0, aimX: 1, aimY: 0,
       stats: { farts: 0, bites: 0, melons: 0, bumps: 0 },
     };
@@ -171,8 +185,12 @@ export class RiverSim {
       const tl = Math.hypot(1, sl);
       const prof = sp * (1 - 0.45 * d * d);
       const tx = prof / tl, ty = prof * sl / tl;
-      const k = 1 - Math.exp(-DRAG * dt * (b.stun > 0 ? 0.5 : 1));
-      b.vx += (tx - b.vx) * k; b.vy += (ty - b.vy) * k;
+      let k = 1 - Math.exp(-DRAG * dt * (b.stun > 0 ? 0.5 : 1)), cx = tx, cyv = ty;
+      if (L.ice.length && iceAt(L, b.x)) { k = 1 - Math.exp(-0.12 * dt); cx = 0; cyv = 0; }
+      for (const al of L.algae) {
+        if (Math.hypot(b.x - al.x, b.y - al.y) < al.r) { k = 1 - Math.exp(-4.5 * dt); cx = tx * 0.2; cyv = ty * 0.2; }
+      }
+      b.vx += (cx - b.vx) * k; b.vy += (cyv - b.vy) * k;
       for (const wp of L.whirlpools) {
         const ex = wp.x - b.x, ey = wp.y - b.y, dd = Math.hypot(ex, ey);
         if (dd > wp.r || dd < 1) continue;
@@ -193,7 +211,7 @@ export class RiverSim {
         if (b.kind === 'hippo') this.checkWaterfall(b, px);
       }
       for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) this.collidePair(bodies[i], bodies[j]);
-      for (const b of bodies) { if (b.air <= 0) this.collideRocks(b); this.collideBanks(b); }
+      for (const b of bodies) { if (b.air <= 0) { this.collideRocks(b); this.collideMovers(b); } this.collideBanks(b); }
     }
     this.updateWorld(dt);
   }
@@ -222,6 +240,8 @@ export class RiverSim {
     this.handleFart(h, dt, false);
     if (h.stun > 0) h.stun -= dt;
     if (h.inv > 0) h.inv -= dt;
+    if (h.fire > 0) h.fire -= dt;
+    if (h.boostCd > 0) h.boostCd -= dt;
     if (h.air > 0) { h.air -= dt; if (h.air <= 0) this.events.push({ t: 'splash', x: h.x, y: h.y }); }
     if (!h.charging) h.gas = Math.min(GAS_MAX, h.gas + GAS_REGEN * dt);
     // Orientation : vers la visée pendant la charge, sinon vers où on va
@@ -234,7 +254,7 @@ export class RiverSim {
     const c = h.charge;
     h.gas = Math.max(0, h.gas - fartCost(c));
     const dx = h.aimX, dy = h.aimY;
-    const imp = FART_MIN + (FART_MAX - FART_MIN) * c;
+    const imp = (FART_MIN + (FART_MAX - FART_MIN) * c) * (h.fire > 0 ? 1.5 : 1);
     const proj = h.vx * dx + h.vy * dy;
     if (proj < 0) { h.vx -= dx * proj * 0.8; h.vy -= dy * proj * 0.8; }
     h.vx += dx * imp; h.vy += dy * imp;
@@ -255,7 +275,7 @@ export class RiverSim {
       b.vx += px / pl * str; b.vy += py / pl * str;
       if (b.kind === 'hippo') { b.spin = Math.max(b.spin, 10 * fall); this.events.push({ t: 'gassed', id: b.id, by: h.id }); }
     }
-    this.events.push({ t: 'fart', id: h.id, x: bx, y: by, dx, dy, c: Math.round(c * 100) / 100 });
+    this.events.push({ t: 'fart', id: h.id, x: bx, y: by, dx, dy, c: Math.round(c * 100) / 100, f: h.fire > 0 ? 1 : 0 });
   }
 
   checkWaterfall(h, px) {
@@ -286,6 +306,40 @@ export class RiverSim {
       if (a.kind === 'hippo') { a.spin = Math.max(a.spin, -rv / 80); a.stats.bumps++; }
       if (b.kind === 'hippo') { b.spin = Math.max(b.spin, -rv / 80); b.stats.bumps++; }
       this.events.push({ t: 'boing', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, s: Math.min(1, -rv / 600) });
+    }
+  }
+
+  // Tourniquets (croix qui tournent) et barrages mobiles
+  collideMovers(b) {
+    const L = this.level, t = this.raceTime;
+    for (const p of L.paddles) {
+      const a = p.speed * t;
+      for (const aa of [a, a + Math.PI / 2]) {
+        const dx = Math.cos(aa) * p.len, dy = Math.sin(aa) * p.len;
+        this.collideSeg(b, p.x - dx, p.y - dy, p.x + dx, p.y + dy, 10, q => [-p.speed * (q[1] - p.y), p.speed * (q[0] - p.x)]);
+      }
+    }
+    for (const g of L.gates) {
+      const c = centerY(L, g.x), half = widthAt(L, g.x) / 2, gy = gateCenter(L, g, t);
+      this.collideSeg(b, g.x, c - half - 60, g.x, gy - g.gap / 2, 14, null);
+      this.collideSeg(b, g.x, gy + g.gap / 2, g.x, c + half + 60, 14, null);
+    }
+  }
+  collideSeg(b, ax, ay, bx, by, th, velAt) {
+    const ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey;
+    let u = ((b.x - ax) * ex + (b.y - ay) * ey) / l2;
+    u = Math.max(0, Math.min(1, u));
+    const qx = ax + ex * u, qy = ay + ey * u;
+    let nx = b.x - qx, ny = b.y - qy;
+    const d = Math.hypot(nx, ny), min = b.r + th;
+    if (d >= min) return;
+    if (d < 1e-6) { nx = 0; ny = -1; } else { nx /= d; ny /= d; }
+    b.x = qx + nx * min; b.y = qy + ny * min;
+    const [svx, svy] = velAt ? velAt([qx, qy]) : [0, 0];
+    const vn = (b.vx - svx) * nx + (b.vy - svy) * ny;
+    if (vn < 0) {
+      b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny;
+      if (b.kind === 'hippo' && -vn > 160) { b.spin = Math.max(b.spin, -vn / 80); this.events.push({ t: 'bonk', x: qx, y: qy, s: Math.min(1, -vn / 600) }); }
     }
   }
 
@@ -343,6 +397,32 @@ export class RiverSim {
           break;
         }
       }
+      for (const g of L.geysers) {
+        if (geyserState(g, this.raceTime) === 2 && Math.hypot(h.x - g.x, h.y - g.y) < g.r + HR * 0.5) {
+          h.air = 0.95; h.charging = false;
+          h.vx += 120 + Math.random() * 120; h.vy += (Math.random() - 0.5) * 400;
+          h.spin = 12;
+          this.events.push({ t: 'geyser', id: h.id, x: g.x, y: g.y });
+          break;
+        }
+      }
+      if (h.boostCd <= 0) for (const bo of L.boosts) {
+        if (Math.hypot(h.x - bo.x, h.y - bo.y) < 48) {
+          const ux = Math.cos(bo.dir), uy = Math.sin(bo.dir);
+          const along = h.vx * ux + h.vy * uy;
+          const px = h.vx - ux * along, py = h.vy - uy * along;
+          const nv = Math.max(along, 820);
+          h.vx = ux * nv + px * 0.4; h.vy = uy * nv + py * 0.4;
+          h.boostCd = 0.6;
+          this.events.push({ t: 'boost', id: h.id, x: bo.x, y: bo.y });
+        }
+      }
+      for (const c of this.chilis) {
+        if (c.t <= 0 && Math.hypot(h.x - c.x, h.y - c.y) < HR + 14) {
+          c.t = 10; h.fire = 6; h.gas = GAS_MAX;
+          this.events.push({ t: 'chili', id: h.id, x: c.x, y: c.y });
+        }
+      }
       for (const b of this.beans) {
         if (b.t <= 0 && Math.hypot(h.x - b.x, h.y - b.y) < HR + 14) {
           b.t = 6; h.gas = GAS_MAX;
@@ -363,6 +443,7 @@ export class RiverSim {
       }
     }
     for (const b of this.beans) if (b.t > 0) b.t -= dt;
+    for (const c of this.chilis) if (c.t > 0) c.t -= dt;
     // Classement en direct
     const racing = this.hippos.filter(h => !h.done).sort((a, b) => b.x - a.x);
     racing.forEach((h, i) => { h.place = this.order.length + i + 1; });
@@ -395,12 +476,13 @@ export class RiverSim {
       h: this.hippos.map(h => [
         h.id, r1(h.x), r1(h.y), Math.round(h.vx), Math.round(h.vy), Math.round(h.ang * 100),
         Math.round(h.charge * 100), Math.round(h.gas),
-        (h.stun > 0 ? 1 : 0) | (h.air > 0 ? 2 : 0) | (h.charging ? 4 : 0) | (h.done ? 8 : 0) | (h.inv > 0 ? 16 : 0),
+        (h.stun > 0 ? 1 : 0) | (h.air > 0 ? 2 : 0) | (h.charging ? 4 : 0) | (h.done ? 8 : 0) | (h.inv > 0 ? 16 : 0) | (h.fire > 0 ? 32 : 0),
         Math.round(h.aimX * 100), Math.round(h.aimY * 100), h.place, Math.round(Math.max(0, h.air) * 100),
       ]),
       br: this.barrels.map(b => [r1(b.x), r1(b.y)]),
       b: this.beans.map(b => b.t > 0 ? 0 : 1),
       m: this.melons.map(m => m.taken ? 1 : 0),
+      ch: this.chilis.map(c => c.t > 0 ? 0 : 1),
       w: this.finished,
     };
   }
@@ -409,7 +491,7 @@ export class RiverSim {
 export function unpackRiverHippo(a) {
   return {
     id: a[0], x: a[1], y: a[2], vx: a[3], vy: a[4], ang: a[5] / 100, charge: a[6] / 100, gas: a[7],
-    stun: !!(a[8] & 1), air: !!(a[8] & 2), charging: !!(a[8] & 4), done: !!(a[8] & 8), inv: !!(a[8] & 16),
+    stun: !!(a[8] & 1), air: !!(a[8] & 2), charging: !!(a[8] & 4), done: !!(a[8] & 8), inv: !!(a[8] & 16), fire: !!(a[8] & 32),
     aimX: a[9] / 100, aimY: a[10] / 100, place: a[11], airT: a[12] / 100,
   };
 }

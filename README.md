@@ -16,6 +16,11 @@ Vue de dessus : chacun sur sa bouée, on descend une rivière en course.
 - **Prout** = tu fonces dans la direction visée (maintiens pour charger). Le gaz se recharge tout seul, les 🫘 le remplissent.
 - **Le souffle** envoie les autres valser (dans les rochers, de préférence). Les bouées rebondissent entre elles.
 - **Courant** (plus fort au milieu), **rapides**, **cascades** (on décolle !), **tourbillons**, **rochers**, une **île**, des **tonneaux** et des **crocos** 🐊 qui mordent et te renvoient en arrière.
+- **4 rivières**, chacune avec ses mécaniques :
+  1. **La Rivière Folle** : courant, rapides, cascades, tourbillons, île, crocos.
+  2. **La Banquise** ❄️ : patinoires de glace (pas de courant, ça glisse), tourniquets géants, glaçons.
+  3. **La Jungle des Geysers** 🌴 : geysers qui éjectent (les bulles préviennent), flèches turbo, algues qui collent.
+  4. **Le Grand Barrage** 🚧 : barrages dont le trou monte et descend, tourniquets, piments 🌶️ = prouts de feu ×1,5.
 - Classement en direct, mini-carte, 25 s pour les retardataires après le premier arrivé, puis les résultats (podium, prouts, morsures, chocs).
 
 ## 🧗 L'Aventure (plateformes coop) : niveaux

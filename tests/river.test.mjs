@@ -86,3 +86,80 @@ test('la cascade fait voler', () => {
   for (let i = 0; i < 10; i++) s.step(DT);
   assert.ok(h.air > 0);
 });
+
+// ------------------------------------------------ Nouvelles rivières
+import { LEVELS } from '../js/levels.js';
+import { gateCenter, geyserState } from '../js/river/sim.js';
+const mkL = (idx, n = 1) => { const s = new RiverSim(LEVELS[idx]()); for (let i = 0; i < n; i++) s.addPlayer('p' + i, 'P' + i); for (let i = 0; i < 230; i++) s.step(DT); return s; };
+
+test('toutes les rivières se finissent avec des bots', () => {
+  for (const idx of [4, 5, 6, 7]) {
+    const s = new RiverSim(LEVELS[idx]()); s.addPlayer('p0', 'A'); s.addPlayer('p1', 'B');
+    botRace(s, ['p0', 'p1'], 150);
+    assert.ok(s.finished && s.finished.stats.every(r => r.time !== null), LEVELS[idx]().name);
+  }
+});
+
+test('Banquise : sur la glace, pas de courant et ça glisse', () => {
+  const s = mkL(5); const h = s.hippos[0]; const [a] = s.level.ice[0];
+  h.x = a + 300; h.y = centerY(s.level, h.x) + 150; h.vx = 0; h.vy = 0;
+  for (let i = 0; i < 60; i++) s.step(DT);
+  assert.ok(Math.abs(h.vx) < 5, 'immobile sur la glace (vx=' + h.vx + ')');
+  h.vx = 300;
+  for (let i = 0; i < 60; i++) s.step(DT);
+  assert.ok(h.vx > 250, 'glisse (vx=' + h.vx + ')');
+});
+
+test('Banquise : le tourniquet repousse (sur la glace, rien d\'autre ne bouge)', () => {
+  const s = mkL(5); const h = s.hippos[0]; const p = s.level.paddles[0];
+  h.x = p.x + p.len * 0.8; h.y = p.y + 30; h.vx = 0; h.vy = 0;
+  const x0 = h.x, y0 = h.y;
+  for (let i = 0; i < 180; i++) s.step(DT);
+  assert.ok(Math.hypot(h.x - x0, h.y - y0) > 40, 'déplacé de ' + Math.hypot(h.x - x0, h.y - y0));
+});
+
+test('Jungle : le geyser envoie en l\'air', () => {
+  const s = mkL(6); const h = s.hippos[0]; const g = s.level.geysers[0];
+  for (let i = 0; i < 60 * 4 && h.air <= 0; i++) { h.x = g.x; h.y = g.y; h.vx = h.vy = 0; s.step(DT); }
+  assert.ok(h.air > 0);
+});
+
+test('Jungle : la flèche turbo accélère, les algues ralentissent', () => {
+  const s = mkL(6); const h = s.hippos[0]; const bo = s.level.boosts[0];
+  h.x = bo.x - 30; h.y = bo.y; h.vx = 100; h.vy = 0;
+  for (let i = 0; i < 3; i++) s.step(DT);
+  assert.ok(Math.hypot(h.vx, h.vy) > 600, 'turbo');
+  const al = s.level.algae[0];
+  h.x = al.x; h.y = al.y; h.vx = 400; h.vy = 0;
+  for (let i = 0; i < 30; i++) s.step(DT);
+  assert.ok(Math.hypot(h.vx, h.vy) < 150, 'collé dans les algues');
+});
+
+test('Barrage : le mur bloque, le trou laisse passer', () => {
+  const s = mkL(7); const h = s.hippos[0]; const g = s.level.gates[0];
+  const t = s.raceTime, gy = gateCenter(s.level, g, t);
+  const c = centerY(s.level, g.x), half = widthAt(s.level, g.x) / 2;
+  // vers le mur (loin du trou)
+  const wallY = gy > c ? c - half * 0.7 : c + half * 0.7;
+  h.x = g.x - 80; h.y = wallY; h.vx = 500; h.vy = 0;
+  for (let i = 0; i < 15; i++) { s.step(DT); h.y = gateCenter(s.level, g, s.raceTime) > c ? c - half * 0.7 : c + half * 0.7; }
+  assert.ok(h.x < g.x, 'bloqué par le barrage');
+  // dans le trou
+  h.x = g.x - 60; h.vx = 600; h.vy = 0;
+  for (let i = 0; i < 15; i++) { h.y = gateCenter(s.level, g, s.raceTime); s.step(DT); }
+  assert.ok(h.x > g.x + 20, 'passé par le trou');
+});
+
+test('Barrage : le piment donne des prouts de feu (plus forts)', () => {
+  const run = fire => {
+    const s = mkL(7); const h = s.hippos[0];
+    h.x = 1200; h.y = centerY(s.level, 1200); h.vx = h.vy = 0; h.fire = fire;
+    s.setInput('p0', { ax: 0, ay: -1, fp: 1, fr: 0 }); s.step(DT);
+    s.setInput('p0', { ax: 0, ay: -1, fp: 1, fr: 1 }); s.step(DT);
+    return -h.vy;
+  };
+  assert.ok(run(5) > run(0) * 1.3);
+  const s = mkL(7); const h = s.hippos[0]; const c = s.chilis[0];
+  h.x = c.x; h.y = c.y; s.step(DT);
+  assert.ok(h.fire > 0, 'piment ramassé');
+});
