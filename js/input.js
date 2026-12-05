@@ -22,13 +22,19 @@ export class Controls {
     window.addEventListener('blur', () => { this.keys.clear(); if (this.held) this.release(); this.joy = null; this.updateAxes(); });
   }
 
+  reset() {
+    this.keys.clear(); this.joy = null; this.btnTouch = null;
+    if (this.held) this.release();
+    this.updateAxes();
+  }
+
   press() { if (!this.held) { this.held = true; this.fp++; this.changed = true; } }
   release() { if (this.held) { this.held = false; this.fr++; this.changed = true; } }
 
   btnRect() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     const r = Math.min(90, Math.max(58, h * 0.16));
-    return { x: w - r - 34, y: h - r - 30, r };
+    return { x: this.lefty ? r + 34 : w - r - 34, y: h - r - 30, r };
   }
 
   onTouch(e, phase) {
@@ -40,9 +46,10 @@ export class Controls {
     for (const t of e.changedTouches) {
       const x = t.clientX - rect.left, y = t.clientY - rect.top;
       if (phase === 'start') {
-        if (x < w * 0.5 && !this.joy) {
+        const joySide = this.lefty ? x >= w * 0.5 : x < w * 0.5;
+        if (joySide && !this.joy) {
           this.joy = { id: t.identifier, ox: x, oy: y, x, y };
-        } else if (x >= w * 0.5 && !this.btnTouch) {
+        } else if (!joySide && !this.btnTouch) {
           this.btnTouch = t.identifier; this.press();
         }
       } else if (phase === 'move') {
@@ -117,7 +124,7 @@ export class Controls {
     if (!this.touchMode) return;
     // joystick
     const j = this.joy;
-    const jx = j ? j.ox : 100, jy = j ? j.oy : h - 100;
+    const jx = j ? j.ox : (this.lefty ? w - 100 : 100), jy = j ? j.oy : h - 100;
     ctx.globalAlpha = j ? 0.55 : 0.3;
     ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(jx, jy, 55, 0, 7); ctx.fill();
     ctx.fillStyle = '#fff';

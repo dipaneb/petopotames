@@ -35,6 +35,11 @@ await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('lobb
 const code = await host.textContent('#lobby-code');
 assert(code.length === 4, 'code de salle créé : ' + code);
 
+// Alice a personnalisé son hippo (couronne violette) et Zoé a enregistré son propre son de prout
+await pc.goto(BASE + '?' + Q);
+await pc.evaluate(() => { localStorage.setItem('ptp-prefs', JSON.stringify({ color: 4, hat: 'crown', snd: 'trumpet' })); });
+await phone.goto(BASE + '?' + Q);
+await phone.evaluate(() => { localStorage.setItem('ptp-prefs', JSON.stringify({ color: 0, hat: 'viking', snd: 'custom' })); localStorage.setItem('ptp-sample', btoa('\x80\x90\xa0\x90\x80\x70\x60'.repeat(200))); });
 for (const [p, n] of [[pc, 'Alice'], [phone, 'Zoé']]) {
   await p.goto(BASE + '?room=' + code + '&' + Q);
   assert(await p.inputValue('#code') === code, `${n} : code prérempli via le lien`);
@@ -44,6 +49,16 @@ for (const [p, n] of [[pc, 'Alice'], [phone, 'Zoé']]) {
 }
 await host.waitForFunction(() => document.querySelectorAll('#lobby-players li').length === 3);
 assert(true, 'salon : 3 joueurs');
+const roster = await host.evaluate(() => window.__ptp.G.roster);
+const aliceP = roster.find(p => p.name === 'Alice'), zoeP = roster.find(p => p.name === 'Zoé');
+assert(aliceP.color === 4 && aliceP.hat === 'crown' && aliceP.snd === 'trumpet', 'skin et son d\'Alice reçus par l\'hôte');
+assert(zoeP.color !== 0 && zoeP.hat === 'viking', `couleur déjà prise → Zoé reçoit une autre couleur (${zoeP.color})`);
+await pc.waitForFunction(id => (window.__ptp.G.samples[id] || '').length > 100, zoeP.id, { timeout: 5000 });
+assert(true, 'le son perso de Zoé est arrivé chez Alice');
+// L'hôte choisit le niveau dans le salon
+await host.selectOption('#lobby-level', '0');
+await pc.waitForFunction(() => /Grande Traversée/.test(document.getElementById('lobby-level-name').textContent));
+assert(true, 'les autres voient le niveau choisi par l\'hôte');
 await phone.screenshot({ path: `${OUT}/1-salon-tel.png` });
 await host.screenshot({ path: `${OUT}/1-salon-hote.png` });
 
@@ -151,11 +166,30 @@ await host.evaluate(() => window.__ptp.loadLevel(2));
 await pc.waitForFunction(() => window.__ptp.level.index === 2, null, { timeout: 5000 });
 assert(true, 'changement de niveau synchronisé (niveau 3)');
 
-// L'hôte quitte → les clients reviennent à l'accueil
+// L'hôte quitte → Alice (arrivée en premier) reprend la partie, Zoé la rejoint, on continue
+await sleep(800);   // laisse passer une sauvegarde
+const before = await pc.evaluate(() => window.__ptp.G.current.h.map(h => h[1]));
 await host.click('#btn-menu');
 await host.click('#m-quit');
-await pc.waitForSelector('#home:not(.hidden)', { timeout: 8000 });
-assert(/quitté|perdue/.test(await pc.textContent('#home-err')), 'client prévenu du départ de l\'hôte');
+await pc.waitForFunction(() => window.__ptp.G.role === 'host' && window.__ptp.G.sim, null, { timeout: 10000 });
+assert(true, 'Alice devient l\'hôte');
+await phone.waitForFunction(() => window.__ptp.G.role === 'client' && !window.__ptp.G.migrating && window.__ptp.G.hostId !== 'host', null, { timeout: 15000 });
+assert(true, 'Zoé se reconnecte à Alice');
+assert(await phone.evaluate(() => window.__ptp.G.phase) === 'game' && await pc.evaluate(() => window.__ptp.level.index) === 2, 'la partie continue au même niveau');
+const hs = await pc.evaluate(() => window.__ptp.G.sim.hippos.map(h => h.name));
+assert(hs.length === 2 && !hs.includes('Bob'), 'le hippo de Bob a disparu : ' + hs.join(', '));
+// Zoé joue toujours : elle pète et le nouvel hôte le voit
+const f0 = await pc.evaluate(() => window.__ptp.G.sim.hippos.find(h => h.name === 'Zoé').stats.farts);
+await phone.evaluate(() => { const c = window.__ptp; });
+const cdp2 = await phone.context().newCDPSession(phone);
+await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: vp.width - 110, y: vp.height - 100, id: 5 }] });
+await sleep(300);
+await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await pc.waitForFunction(f => window.__ptp.G.sim.hippos.find(h => h.name === 'Zoé').stats.farts > f, f0, { timeout: 5000 });
+assert(true, 'Zoé pète, le nouvel hôte le voit');
+await phone.waitForFunction(() => window.__ptp.G.snaps.length > 5, null, { timeout: 5000 });
+assert(true, 'Zoé reçoit l\'état du jeu depuis Alice');
+await phone.screenshot({ path: `${OUT}/8-apres-migration-tel.png` });
 
 await browser.close();
 const real = errors.filter(e => !/favicon|ERR_|WebSocket|Lost connection|PeerJS:/.test(e));

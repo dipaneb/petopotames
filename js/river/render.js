@@ -1,5 +1,5 @@
 // Rendu vue de dessus de "La Descente".
-import { HR, centerY, widthAt, speedAt, crocY, unpackRiverHippo, GAS_MAX, gateCenter, geyserState } from './sim.js?v=5';
+import { HR, centerY, widthAt, speedAt, crocY, unpackRiverHippo, GAS_MAX, gateCenter, geyserState } from './sim.js?v=6';
 
 const THEMES = {
   river: { ground: '#6cbf4f', sand: '#e8d49a', water: '#3aa0d8', tree: ['#3f8f3a', '#4aa040'], barrel: 'wood' },
@@ -7,7 +7,7 @@ const THEMES = {
   jungle: { ground: '#2f8a3a', sand: '#7a5a34', water: '#2aa39a', tree: ['#1f6b2a', '#3f9a2f'], barrel: 'wood' },
   dam: { ground: '#9aa0a6', sand: '#6f757c', water: '#5a8fa8', tree: ['#5f7f4f', '#6f8f5a'], barrel: 'wood' },
 };
-import { COLORS } from '../sim.js?v=5';
+import { colorOf, hatOf, drawHatTop } from '../skins.js?v=6';
 
 const WORDS = ['PROUT !', 'PRRRT', 'POUET', 'BRAAAP', 'FRRRT', 'BLOUB'];
 const PLACES = ['', '1er', '2e', '3e', '4e'];
@@ -102,7 +102,7 @@ export class RiverRenderer {
     const rt = snap.rt || 0;
 
     // Caméra : un peu en avance sur mon hippo, la rivière remplit l'écran
-    const z = Math.max(0.5, Math.min(1.15, this.h / 500, this.w / 800));
+    const z = Math.max(0.45, Math.min(1.15, this.h / 500, this.w / 800)) * (this.zoomMul || 1);
     let tx, ty;
     if (me) { tx = me.x + this.w / z * 0.18; ty = me.y * 0.4 + centerY(L, me.x + 150) * 0.6; }
     else if (hippos.length) { const lead = hippos.reduce((a, b) => a.x > b.x ? a : b); tx = lead.x; ty = lead.y; }
@@ -191,7 +191,7 @@ export class RiverRenderer {
     }
     // hippos (les "en l'air" par-dessus)
     const sorted = [...hippos].sort((a, b) => (a.air - b.air) || ((a.id === myId) - (b.id === myId)));
-    for (const h of sorted) this.drawHippo(h, colorOf(roster, h.id));
+    for (const h of sorted) this.drawHippo(h, colorOf(roster, h.id), hatOf(roster, h.id));
     this.drawParticles(dt);
     for (const h of hippos) this.drawLabel(h, roster, h.id === myId);
     ctx.restore();
@@ -396,7 +396,7 @@ export class RiverRenderer {
     ctx.restore();
   }
 
-  drawHippo(h, col) {
+  drawHippo(h, col, hat) {
     const ctx = this.ctx;
     const lift = h.air ? Math.sin(Math.min(1, h.airT / 0.7) * Math.PI) : 0;
     const sc = 1 + lift * 0.45;
@@ -441,6 +441,7 @@ export class RiverRenderer {
       ctx.fillStyle = `rgba(255,80,80,${0.3 + 0.5 * h.charge})`;
       ctx.beginPath(); ctx.arc(-4, 0, 6 + 6 * h.charge, 0, 7); ctx.fill();
     }
+    drawHatTop(ctx, hat);
     ctx.restore();
     if (h.charging) {
       const len = 40 + 60 * h.charge, ax = h.aimX, ay = h.aimY;
@@ -465,7 +466,7 @@ export class RiverRenderer {
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     const txt = (p ? p.name : '?') + (h.done ? ' 🏁' : '');
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(txt, h.x, h.y - HR - 10);
-    ctx.fillStyle = p ? COLORS[p.color] : '#fff'; ctx.fillText(txt, h.x, h.y - HR - 10);
+    ctx.fillStyle = colorOf(roster, h.id); ctx.fillText(txt, h.x, h.y - HR - 10);
     const w = 40, g = h.gas / GAS_MAX;
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(h.x - w / 2, h.y - HR - 8, w, 5);
     ctx.fillStyle = g > 0.35 ? '#9be15d' : '#ff9b3d'; ctx.fillRect(h.x - w / 2, h.y - HR - 8, w * g, 5);
@@ -525,14 +526,13 @@ export class RiverRenderer {
     ctx.fillStyle = '#fff'; ctx.fillRect(mx + mw * (L.finishX / L.length) - 1, my - 4, 3, 14);
     for (const h of hippos) {
       const p = roster.find(p => p.id === h.id);
-      ctx.fillStyle = p ? COLORS[p.color] : '#fff';
+      ctx.fillStyle = colorOf(roster, p ? p.id : '');
       ctx.beginPath(); ctx.arc(mx + mw * Math.min(1, h.x / L.length), my + 3, h === me ? 7 : 5, 0, 7); ctx.fill();
       ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 2; ctx.stroke();
     }
   }
 }
 
-function colorOf(roster, id) { const p = roster.find(p => p.id === id); return COLORS[p ? p.color : 0]; }
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 function shade(hex, f) {
   const [r, g, b] = hexRgb(hex);

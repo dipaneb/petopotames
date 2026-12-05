@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pétopotames</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦛</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -27,15 +27,20 @@
     <button id="btn-menu" class="icon" aria-label="Menu">☰</button>
   </div>
 </div>
+<div id="wait" class="hidden"></div>
 
 <!-- Accueil -->
 <section id="home" class="screen">
   <div class="card">
     <h1>Pétopotames <span class="logo">🦛💨</span></h1>
     <p class="tag">Des hippos. Des haricots. Des prouts propulseurs. Jusqu'à 4 joueurs !</p>
-    <label>Ton pseudo
-      <input id="name" maxlength="14" autocomplete="off" placeholder="Hippo">
-    </label>
+    <div class="me-row">
+      <canvas id="home-preview" class="preview"></canvas>
+      <label class="grow">Ton pseudo
+        <input id="name" maxlength="14" autocomplete="off" placeholder="Hippo">
+      </label>
+      <button id="btn-settings" class="big" aria-label="Personnaliser">🎨</button>
+    </div>
     <label>Jeu et niveau
       <select id="level-pick"></select>
     </label>
@@ -55,11 +60,44 @@
         <li><b>PROUT / Espace</b> : tu es propulsé dans la direction visée. <b>Maintiens</b> pour charger un gros prout.</li>
         <li>Le gaz se recharge au sol. Les 🫘 haricots le remplissent d'un coup.</li>
         <li>Ton prout souffle les copains et les caisses. Un gros prout casse les murs fissurés.</li>
-        <li>Boutons, portes, pics, acide… et tout le monde doit finir dans le bain de boue !</li>
+        <li><b>L'Aventure</b> : boutons, portes, pics, acide… et tout le monde doit finir dans le bain de boue !</li>
+        <li>💨 Les ventilos te portent. 🔥 Péter sur une torche = SUPER PROUT. 🍄 Les champignons font rebondir. 🧊 La glace, ça glisse.</li>
         <li><b>La Descente</b> : course sur bouées ! Pète pour foncer, souffle les autres dans les rochers, évite les crocos 🐊 et les tourbillons.</li>
-        <li>💨 Les ventilos te portent. 🔥 Péter sur une torche = SUPER PROUT.</li>
+        <li>Si l'hôte s'en va, un autre joueur reprend la partie automatiquement.</li>
       </ul>
     </details>
+  </div>
+</section>
+
+<!-- Personnalisation -->
+<section id="settings" class="screen hidden">
+  <div class="card">
+    <h2>🎨 Ton hippo</h2>
+    <canvas id="set-preview" class="preview big-preview"></canvas>
+    <div class="set-label">Couleur</div>
+    <div id="set-colors" class="swatches"></div>
+    <div class="set-label">Accessoire</div>
+    <div id="set-hats" class="chips"></div>
+    <h2>💨 Ton prout</h2>
+    <p class="muted small">Touche un son pour l'écouter. Tout le monde entend ton son quand tu pètes, même en ligne.</p>
+    <div id="set-sounds" class="chips"></div>
+    <div id="set-custom" class="custom-box">
+      <div class="row">
+        <button id="set-rec" class="big">🎙️ Enregistrer</button>
+        <button id="set-file" class="big">📁 Importer</button>
+      </div>
+      <input id="set-file-input" type="file" accept="audio/*" class="hidden">
+      <p id="set-custom-status" class="muted small"></p>
+    </div>
+    <label>Volume
+      <input id="set-vol" type="range" min="0" max="1" step="0.05">
+    </label>
+    <h2>⚙️ Jeu</h2>
+    <label>Zoom de la caméra
+      <input id="set-zoom" type="range" min="0.7" max="1.3" step="0.05">
+    </label>
+    <label class="check"><input id="set-lefty" type="checkbox"> Gaucher : bouton PROUT à gauche, joystick à droite</label>
+    <button id="set-ok" class="big primary">✔️ C'est bon</button>
   </div>
 </section>
 
@@ -73,10 +111,15 @@
       <button id="btn-share">📤 Partager le lien</button>
     </div>
     <ul id="lobby-players"></ul>
+    <label class="host-only">Niveau
+      <select id="lobby-level"></select>
+    </label>
+    <p class="client-only lobby-level-name" id="lobby-level-name"></p>
     <p id="lobby-status" class="muted"></p>
     <div class="row">
       <button id="btn-leave" class="big">Quitter</button>
-      <button id="btn-start" class="big primary hidden">🚀 Lancer !</button>
+      <button id="btn-lobby-settings" class="big narrow" aria-label="Personnaliser">🎨</button>
+      <button id="btn-start" class="big primary host-only">🚀 Lancer !</button>
     </div>
   </div>
 </section>
@@ -84,10 +127,15 @@
 <!-- Menu pause -->
 <section id="menu" class="screen hidden">
   <div class="card">
-    <h2>Menu</h2>
+    <h2>Menu <span id="menu-paused" class="muted small hidden">(jeu en pause)</span></h2>
     <button id="m-resume" class="big primary">Reprendre</button>
     <button id="m-respawn" class="big">Revenir au checkpoint</button>
     <button id="m-restart" class="big host-only">Recommencer le niveau</button>
+    <div class="row host-only">
+      <select id="m-level"></select>
+      <button id="m-go" class="big narrow">Aller</button>
+    </div>
+    <button id="m-settings" class="big">🎨 Personnaliser</button>
     <button id="m-full" class="big">Plein écran</button>
     <button id="m-quit" class="big danger">Quitter la partie</button>
   </div>
@@ -102,6 +150,7 @@
     <p id="win-champ"></p>
     <button id="w-next" class="big primary host-only">➡️ Niveau suivant</button>
     <button id="w-again" class="big host-only">Rejouer</button>
+    <button id="w-menu" class="big host-only">Choisir un autre niveau</button>
     <p class="muted client-only">En attente de l'hôte…</p>
     <button id="w-quit" class="big">Quitter</button>
   </div>
@@ -111,6 +160,6 @@
 <div id="toast"></div>
 
 <script src="js/vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=5"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

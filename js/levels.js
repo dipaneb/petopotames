@@ -1,30 +1,11 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
-import { T, buildLevel1 } from './level.js?v=5';
-import { buildRiver } from './river/sim.js?v=5';
-import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=5';
+import { T, buildLevel1 } from './level.js?v=6';
+import { buildRiver } from './river/sim.js?v=6';
+import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=6';
 
-function builder(W, H) {
-  const g = [];
-  for (let y = 0; y < H; y++) g.push(new Array(W).fill('.'));
-  const vents = [];
-  const B = {
-    g, vents,
-    fill(x0, y0, x1, y1, c) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = c; },
-    set(x, y, c) { g[y][x] = c; },
-    // Ventilo posé en (x0..x1, y) qui souffle sur h cases au-dessus
-    vent(x0, x1, y, h) { B.fill(x0, y, x1, y, 'W'); vents.push({ x0: x0 * T, x1: (x1 + 1) * T, top: (y - h) * T, bot: y * T }); },
-    done() { return g.map(r => r.join('')); },
-  };
-  B.fill(0, 0, 0, H - 1, '#'); B.fill(W - 1, 0, W - 1, H - 1, '#');
-  return B;
-}
-const c = (cx, cy) => ({ x: cx * T + T / 2, y: cy * T + T / 2 });
-const torches = tiles => {
-  const out = [];
-  tiles.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'F') out.push(c(x, y)); }));
-  return out;
-};
+import { builder, c, torches } from './lvlkit.js?v=6';
+import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=6';
 
 // ---------------------------------------------------------------- Niveau 2
 export function buildLevel2() {
@@ -184,6 +165,13 @@ export function buildLevel4() {
   };
 }
 
-export const LEVELS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildRiver, buildIce, buildJungle, buildDam].map((f, i) => () => ({ ...f(), index: i }));
-export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '3. La Grotte aux Torches', '4. Le Volcan Final', '1. La Rivière Folle', '2. La Banquise ❄️', '3. La Jungle des Geysers 🌴', '4. Le Grand Barrage 🚧'];
-export const RIVER_START = 4;
+const PLATFORM = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7, buildLevel8,
+  buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14];
+const RIVERS = [buildRiver, buildIce, buildJungle, buildDam];
+export const LEVELS = [...PLATFORM, ...RIVERS].map((f, i) => () => ({ movers: [], vents: [], torches: [], ...f(), index: i }));
+export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '3. La Grotte aux Torches', '4. Le Volcan',
+  '5. Les Champignons Sauteurs 🍄', '6. La Banquise Glissante 🧊', '7. Le Chantier Mobile 🚧', '8. La Tour des Ventilos 💨',
+  '9. La Mine aux Caisses 📦', '10. Le Labyrinthe Fissuré 🔥', '11. Le Pont des Copains 🤝', '12. La Forêt des Pics 🌲',
+  '13. Les Glaçons Volants ❄️', '14. Le Grand Final du Prout 🏆',
+  '1. La Rivière Folle', '2. La Banquise ❄️', '3. La Jungle des Geysers 🌴', '4. Le Grand Barrage 🚧'];
+export const RIVER_START = PLATFORM.length;

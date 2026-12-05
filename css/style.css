@@ -84,3 +84,46 @@ body:not(.client) .client-only { display: none; }
   transition: transform 0.25s, opacity 0.25s; pointer-events: none; max-width: 90vw; text-align: center;
 }
 #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* ---------- v6 : personnalisation, attente, petits écrans */
+.small { font-size: 13px; }
+.grow { flex: 1; }
+.me-row { display: flex; gap: 10px; align-items: flex-end; }
+.me-row button { flex: none; width: 56px; height: 50px; padding: 0; font-size: 24px; }
+.preview { width: 84px; height: 64px; flex: none; background: linear-gradient(#bfe9ff, #e9f8ff); border: 3px solid #5a3a1e; border-radius: 14px; }
+.big-preview { width: 100%; height: 130px; }
+.set-label { font-weight: 800; font-size: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches button { width: 40px; height: 40px; border-radius: 50%; padding: 0; box-shadow: 0 3px 0 #5a3a1e; }
+.swatches button.sel { outline: 4px solid #e0567c; outline-offset: 2px; }
+.swatches button.taken { opacity: 0.35; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font-size: 14px; padding: 6px 10px; box-shadow: 0 3px 0 #5a3a1e; }
+.chips button.sel { background: #8be07a; }
+.custom-box { background: #fff; border: 2px dashed #c9a878; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.custom-box p { margin: 0; }
+label.check { flex-direction: row; align-items: center; gap: 10px; font-weight: 700; }
+label.check input { width: 24px; height: 24px; }
+input[type=range] { padding: 0; border: none; background: none; accent-color: #e0567c; height: 30px; }
+button.narrow { flex: 0 0 auto !important; padding-left: 14px; padding-right: 14px; }
+.row select { flex: 1; }
+.lobby-level-name { font-weight: 800; margin: 0; text-align: center; }
+#lobby-players .hat { margin-left: auto; font-size: 13px; color: #7a6a5a; font-weight: 700; }
+
+#wait {
+  position: fixed; z-index: 8; left: 50%; top: 64px; transform: translateX(-50%);
+  background: rgba(90, 58, 30, 0.92); color: #fff8e6; font-weight: 900; font-size: 17px;
+  padding: 10px 18px; border-radius: 14px; pointer-events: none; text-align: center; max-width: 90vw;
+}
+
+/* Téléphone en paysage : écrans plus compacts */
+@media (max-height: 500px) {
+  .card { padding: 12px 16px; gap: 7px; border-width: 3px; box-shadow: 0 5px 0 #5a3a1e; }
+  h1 { font-size: 28px; }
+  .tag { display: none; }
+  button.big { font-size: 16px; padding: 9px 12px; }
+  select, input { font-size: 16px; padding: 7px 10px; }
+  #lobby-code { font-size: 38px; }
+  .big-preview { height: 100px; }
+  .screen { align-items: flex-start; }
+}

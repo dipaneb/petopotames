@@ -1,6 +1,6 @@
 // Simulation physique du jeu (tourne chez l'hôte, et en solo).
 // Aucun accès au DOM : testable sous Node.
-import { T } from './level.js?v=5';
+import { T } from './level.js?v=6';
 
 export const R = 17;            // rayon d'un hippo
 export const CRATE_H = 19;      // demi-taille d'une caisse
@@ -11,10 +11,13 @@ export const GAS_MAX = 100;
 const COST_MIN = 18, COST_VAR = 32;
 const GROUND_REGEN = 35;
 const MAXV = 1500;
+const MAX_FALL = 1150;          // vitesse de chute max : on garde le contrôle pendant les longues chutes
 const TORCH_BOOST = 1.7;
 const VENT_ACC = 2800;
+const SPRING_V = 1050;          // champignon : rebond (~9 cases)
+const ICE_ACC = 380;            // glace : on accélère et on freine très peu
 const SUB = 3;
-export const COLORS = ['#ff8fb1', '#6ec6ff', '#8be07a', '#ffc857'];
+export { COLORS } from './skins.js?v=6';
 
 const fartCost = c => COST_MIN + COST_VAR * c;
 
@@ -47,6 +50,9 @@ export class Sim {
       this.grid.forEach((row, y) => row.forEach((ch, x) => { if (ch === p.id) cells.push({ x, y }); }));
       return { ...p, cells, pressed: false, latched: false, load: 0 };
     });
+    // Plateformes mobiles (va-et-vient)
+    this.movers = (L.movers || []).map((m, i) => ({ kind: 'mover', i, ...m, x: m.x0, y: m.y0, vx: 0, vy: 0, dx: 0, dy: 0 }));
+    this.placeMovers(0, 0);
     this.doors = {};
     for (const p of this.plates) {
       const cells = [];
@@ -86,8 +92,13 @@ export class Sim {
 
   placeAtCheckpoint(h) {
     const cp = this.level.checkpoints[this.cp];
-    const slot = this.hippos.indexOf(h);
-    h.x = cp.x + (slot % 4) * 38 - 57; h.y = cp.y;
+    const slot = Math.max(0, this.hippos.indexOf(h));
+    // On répartit les hippos autour du drapeau, sans jamais les mettre dans un mur
+    const offs = [(slot % 4) * 38 - 57, 0, -38, 38, -19, 19];
+    h.x = cp.x; h.y = cp.y;
+    for (const o of offs) {
+      if (this.freeAt(cp.x + o, cp.y)) { h.x = cp.x + o; break; }
+    }
     h.vx = h.vy = 0; h.gas = GAS_MAX; h.charging = false; h.charge = 0; h.dead = 0;
   }
 
@@ -98,6 +109,28 @@ export class Sim {
     h.vx = h.vy = 0;
   }
 
+  freeAt(x, y) {
+    for (const [dx, dy] of [[-R, 0], [R, 0], [0, -R], [0, R - 2], [0, 0]]) {
+      const ch = this.tileAt(Math.floor((x + dx) / T), Math.floor((y + dy) / T));
+      if (this.isSolidCh(ch) || ch === '^' || ch === '~') return false;
+    }
+    return true;
+  }
+
+  // ---------- Sauvegarde complète (pour qu'un autre joueur reprenne la partie)
+  save() {
+    return JSON.parse(JSON.stringify(this, (k, v) =>
+      (k === 'level' || k === 'events' || k === 'grid') ? undefined : (k === 'support' || k === 'supportPrev') ? null : v));
+  }
+  static load(level, data) {
+    const s = new Sim(level);
+    Object.assign(s, JSON.parse(JSON.stringify(data)));
+    s.events = [];
+    s.grid = level.tiles.map(r => r.split(''));
+    for (const i of s.broken) s.grid[Math.floor(i / level.w)][i % level.w] = '.';
+    return s;
+  }
+
   // ---------- Tuiles
   tileAt(x, y) {
     if (x < 0 || x >= this.level.w) return '#';
@@ -106,7 +139,7 @@ export class Sim {
     return this.grid[y][x];
   }
   isSolidCh(ch) {
-    if (ch === '#' || ch === 'X' || ch === 'W') return true;
+    if (ch === '#' || ch === 'X' || ch === 'W' || ch === 'I' || ch === 'M') return true;
     const d = this.doors[ch];
     return d ? !d.open : false;
   }
@@ -117,7 +150,13 @@ export class Sim {
     this.tick++;
     this.time += dt;
     for (const h of this.hippos) this.controlHippo(h, dt);
-    for (const b of this.bodies()) { b.vy += G * dt; b.grounded = false; b.support = null; }
+    this.placeMovers(this.time, dt);
+    // Ceux qui sont posés sur une plateforme mobile bougent avec elle
+    for (const b of this.bodies()) {
+      const sp = b.supportPrev;
+      if (sp && sp.kind === 'mover') { b.x += sp.dx; b.y += sp.dy; }
+    }
+    for (const b of this.bodies()) { b.vy += G * dt; b.grounded = false; b.support = null; b.ice = false; }
     // Ventilos : courant d'air ascendant, qui faiblit en haut de la colonne
     for (const v of this.level.vents || []) {
       for (const b of this.bodies()) {
@@ -129,22 +168,24 @@ export class Sim {
       }
     }
     for (const c of this.crates) {
-      if (c.groundedPrev) c.vx *= Math.exp(-7 * dt);
+      if (c.groundedPrev) c.vx *= Math.exp((c.icePrev ? -0.4 : -7) * dt);
     }
     const sdt = dt / SUB;
     for (let s = 0; s < SUB; s++) {
       for (const b of this.bodies()) {
         b.pvy = b.y;
         clampV(b);
+        if (b.vy > MAX_FALL) b.vy = MAX_FALL;
         b.x += b.vx * sdt; b.y += b.vy * sdt;
       }
       for (let it = 0; it < 2; it++) {
         this.collideBodies();
         for (const h of this.liveHippos()) this.collideCircleTiles(h);
         for (const c of this.crates) this.collideCrateTiles(c);
+        if (this.movers.length) for (const b of this.bodies()) this.collideMovers(b);
       }
     }
-    for (const c of this.crates) c.groundedPrev = c.grounded;
+    for (const c of this.crates) { c.groundedPrev = c.grounded; c.icePrev = c.ice; c.supportPrev = c.support; }
     this.updateWorld(dt);
   }
 
@@ -178,9 +219,12 @@ export class Sim {
     // Marche
     const ax = Math.abs(inp.ax) > 0.25 ? inp.ax : 0;
     if (ax) h.facing = ax > 0 ? 1 : -1;
-    const target = h.charging ? 0 : ax * WALK * (h.mud ? 0.5 : 1);
+    // Debout sur un copain ou une caisse qui bouge : on est emporté avec
+    const sup = h.supportPrev, base = sup && typeof sup === 'object' && sup.kind !== 'mover' ? sup.vx : 0;
+    const target = base + (h.charging ? 0 : ax * WALK * (h.mud ? 0.5 : 1));
     if (h.groundedPrev) {
-      h.vx = approach(h.vx, target, (Math.abs(h.vx) > WALK + 20 ? 3600 : 2600) * dt);
+      const acc = h.icePrev ? ICE_ACC : (Math.abs(h.vx) > WALK + 20 ? 3600 : 2600);
+      h.vx = approach(h.vx, target, acc * dt);
       if (ax) h.walkPhase += dt * 14;
     } else if (ax) {
       if ((ax > 0 && h.vx < target) || (ax < 0 && h.vx > target)) h.vx = approach(h.vx, target, 700 * dt);
@@ -270,7 +314,51 @@ export class Sim {
       h.x += nx * pen; h.y += ny * pen;
       const vn = h.vx * nx + h.vy * ny;
       if (vn < 0) { h.vx -= nx * vn; h.vy -= ny * vn; }
-      if (ny < -0.6) { h.grounded = true; h.support = 'ground'; }
+      if (ny < -0.6) {
+        h.grounded = true; h.support = 'ground';
+        if (ch === 'I') h.ice = true;
+        if (ch === 'M' && !(h.inp.ay > 0.7)) this.bounce(h, left + T / 2, top);
+      }
+    }
+  }
+
+  // Champignon : rebond (maintenir ↓ pour rester dessus)
+  bounce(b, x, y) {
+    b.vy = -SPRING_V * (b.kind === 'crate' ? 0.8 : 1);
+    b.grounded = false; b.support = null;
+    if (!(b.springT > this.time - 0.15)) this.events.push({ t: 'spring', x, y });
+    b.springT = this.time;
+  }
+
+  placeMovers(t, dt) {
+    for (const m of this.movers) {
+      const k = 0.5 - 0.5 * Math.cos(2 * Math.PI * (t / m.period + (m.phase || 0)));
+      const nx = m.x0 + (m.x1 - m.x0) * k, ny = m.y0 + (m.y1 - m.y0) * k;
+      m.dx = nx - m.x; m.dy = ny - m.y;
+      m.vx = dt ? m.dx / dt : 0; m.vy = dt ? m.dy / dt : 0;
+      m.x = nx; m.y = ny;
+    }
+  }
+  collideMovers(b) {
+    const hippo = b.kind === 'hippo', S = hippo ? R : CRATE_H;
+    for (const m of this.movers) {
+      const l = m.x - m.hw, r = m.x + m.hw, t = m.y - m.hh, btm = m.y + m.hh;
+      let nx, ny, pen;
+      if (hippo) {
+        const cx = clamp(b.x, l, r), cy = clamp(b.y, t, btm);
+        nx = b.x - cx; ny = b.y - cy;
+        const d = Math.hypot(nx, ny);
+        if (d >= R) continue;
+        if (d < 1e-6) { nx = 0; ny = -1; pen = R + (b.y - t); } else { nx /= d; ny /= d; pen = R - d; }
+      } else {
+        const ox = Math.min(b.x + S - l, r - (b.x - S)), oy = Math.min(b.y + S - t, btm - (b.y - S));
+        if (ox <= 0 || oy <= 0) continue;
+        if (oy <= ox) { nx = 0; ny = b.y < m.y ? -1 : 1; pen = oy; } else { nx = b.x < m.x ? -1 : 1; ny = 0; pen = ox; }
+      }
+      b.x += nx * pen; b.y += ny * pen;
+      const vn = (b.vx - m.vx) * nx + (b.vy - m.vy) * ny;
+      if (vn < 0) { b.vx -= nx * vn; b.vy -= ny * vn; }
+      if (ny < -0.6) { b.grounded = true; b.support = m; if (b.vy > m.vy) b.vy = m.vy; }
     }
   }
 
@@ -292,7 +380,12 @@ export class Sim {
       const oy = Math.min(c.y + S - top, top + T - (c.y - S));
       if (ox <= 0 || oy <= 0) continue;
       if (oy <= ox) {
-        if (c.y < top + T / 2) { c.y -= oy; if (c.vy > 0) c.vy = 0; c.grounded = true; c.support = 'ground'; }
+        if (c.y < top + T / 2) {
+          const vy0 = c.vy;
+          c.y -= oy; if (c.vy > 0) c.vy = 0; c.grounded = true; c.support = 'ground';
+          if (ch === 'I') c.ice = true;
+          if (ch === 'M' && vy0 > 150) this.bounce(c, left + T / 2, top);
+        }
         else { c.y += oy; if (c.vy < 0) c.vy = 0; }
       } else {
         if (c.x < left + T / 2) { c.x -= ox; if (c.vx > 0) c.vx = 0; }
@@ -364,6 +457,7 @@ export class Sim {
       for (let ty = y0; ty <= y1 && !dead; ty++) for (let tx = x0; tx <= x1; tx++) {
         const ch = this.tileAt(tx, ty);
         if (ch === '^' && h.y + R > ty * T + 22) { dead = true; break; }
+        if (ch === 'v' && h.y - R < ty * T + 18) { dead = true; break; }
         if (ch === '~' && h.y + R > ty * T + 10) { dead = true; break; }
         if (ch === 'E') h.mud = true;
       }
@@ -421,10 +515,9 @@ export class Sim {
       if (p.pressed && !was) this.events.push({ t: 'plate', x: p.cells[0].x * T + T / 2, y: p.cells[0].y * T + T });
       if (p.pressed && p.latch) p.latched = true;
     }
-    // Portes
-    for (const p of this.plates) {
-      const d = this.doors[p.door];
-      const want = p.pressed || p.latched;
+    // Portes (une porte peut avoir plusieurs boutons : elle s'ouvre si l'un d'eux est actif)
+    for (const d of Object.values(this.doors)) {
+      const want = this.plates.some(p => p.door === d.id && (p.pressed || p.latched));
       if (want && !d.open) {
         d.open = true;
         this.events.push({ t: 'door', x: d.cells[0].x * T + T / 2, y: d.cells[0].y * T });
@@ -447,7 +540,7 @@ export class Sim {
       };
       this.events.push({ t: 'win' });
     }
-    for (const h of this.hippos) h.groundedPrev = h.grounded;
+    for (const h of this.hippos) { h.groundedPrev = h.grounded; h.supportPrev = h.support; h.icePrev = h.ice; }
   }
 
   // ---------- Instantané (réseau + rendu)
@@ -465,6 +558,7 @@ export class Sim {
         Math.round(h.aimX * 100), Math.round(h.aimY * 100), Math.round(h.squash * 100),
       ]),
       c: this.crates.map(c => [r1(c.x), r1(c.y)]),
+      mv: this.movers.map(m => [r1(m.x), r1(m.y)]),
       d: Object.values(this.doors).map(d => d.open ? 1 : 0),
       p: this.plates.map(p => (p.pressed || p.latched) ? 1 : 0),
       b: this.beans.map(b => b.t > 0 ? 0 : 1),

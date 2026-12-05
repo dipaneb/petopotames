@@ -88,7 +88,8 @@ test('la cascade fait voler', () => {
 });
 
 // ------------------------------------------------ Nouvelles rivières
-import { LEVELS } from '../js/levels.js';
+import { LEVELS as ALL, RIVER_START } from '../js/levels.js';
+const LEVELS = ALL.slice(RIVER_START - 4); // index 4..7 = les rivières
 import { gateCenter, geyserState } from '../js/river/sim.js';
 const mkL = (idx, n = 1) => { const s = new RiverSim(LEVELS[idx]()); for (let i = 0; i < n; i++) s.addPlayer('p' + i, 'P' + i); for (let i = 0; i < 230; i++) s.step(DT); return s; };
 

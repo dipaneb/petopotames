@@ -462,6 +462,9 @@ export class RiverSim {
     }
   }
 
+  save() { return JSON.parse(JSON.stringify(this, (k, v) => (k === 'level' || k === 'events') ? undefined : v)); }
+  static load(level, data) { const s = new RiverSim(level); Object.assign(s, JSON.parse(JSON.stringify(data))); s.events = []; return s; }
+
   // Temps restant pour les retardataires (affiché en HUD)
   timeLeft() { return this.firstFinish === null ? null : Math.max(0, AFTER_FIRST - (this.raceTime - this.firstFinish)); }
 

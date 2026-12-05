@@ -1,12 +1,13 @@
-import { T } from './level.js?v=5';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=5';
-import { RiverSim } from './river/sim.js?v=5';
-import { RiverRenderer } from './river/render.js?v=5';
-import { Sim, COLORS } from './sim.js?v=5';
-import { Renderer, unpackHippo } from './render.js?v=5';
-import { Controls } from './input.js?v=5';
-import { Sfx } from './audio.js?v=5';
-import { Host, Client, VERSION } from './net.js?v=5';
+import { T } from './level.js?v=6';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=6';
+import { RiverSim } from './river/sim.js?v=6';
+import { RiverRenderer } from './river/render.js?v=6';
+import { Sim } from './sim.js?v=6';
+import { Renderer, unpackHippo } from './render.js?v=6';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=6';
+import { Controls } from './input.js?v=6';
+import { Sfx, FART_STYLES } from './audio.js?v=6';
+import { Host, Client, VERSION } from './net.js?v=6';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -18,15 +19,38 @@ let renderer = platRenderer;
 const controls = new Controls($('touch'));
 const sfx = new Sfx();
 const DT = 1 / 60;
+const TICK_MS = 1000 / 60;
 const SEND_EVERY = 2;      // état envoyé à 30 Hz
-const INTERP_DELAY = 90;   // ms
+const INTERP_DELAY = 85;   // ms de retard volontaire pour lisser les autres joueurs
+const BACKUP_EVERY = 30;   // sauvegarde complète envoyée au successeur toutes les 0,5 s
+const HOST_TIMEOUT = 5000; // sans nouvelles de l'hôte pendant 5 s → un autre reprend
+
+// ---------- Préférences du joueur (stockées sur l'appareil)
+const prefs = Object.assign({ color: 0, hat: 'none', snd: 'classic', zoom: 1, lefty: false },
+  JSON.parse(localStorage.getItem('ptp-prefs') || '{}'));
+prefs.sample = localStorage.getItem('ptp-sample') || '';
+function savePrefs() {
+  const { sample, ...rest } = prefs;
+  localStorage.setItem('ptp-prefs', JSON.stringify(rest));
+  try { localStorage.setItem('ptp-sample', sample || ''); } catch (e) { toast('Son trop gros pour être gardé sur cet appareil'); }
+}
+function applyPrefs() {
+  platRenderer.zoomMul = riverRenderer.zoomMul = prefs.zoom;
+  controls.lefty = !!prefs.lefty;
+}
+applyPrefs();
+const validHat = h => HATS.some(x => x.id === h) ? h : 'none';
+const validSnd = s => FART_STYLES.some(x => x.id === s) ? s : 'classic';
+function publicPrefs() { return { name: myName(), color: prefs.color, hat: prefs.hat, snd: prefs.snd }; }
 
 // ---------- Monde vu par le client (tuiles cassées + portes)
 class World {
-  constructor() { this.gen = -1; this.grid = null; this.doors = [0, 0]; this.nBroken = 0; }
+  constructor() { this.gen = -1; this.grid = null; this.doors = []; this.nBroken = 0; this.doorIdx = {}; }
   apply(s) {
-    if (s.g !== this.gen || s.x.length < this.nBroken) {
+    if (s.g !== this.gen || s.x.length < this.nBroken || !this.grid) {
       this.gen = s.g; this.grid = level.tiles.map(r => r.split('')); this.nBroken = 0;
+      this.doorIdx = {};
+      [...new Set(level.plates.map(p => p.door))].forEach((d, i) => { this.doorIdx[d] = i; });
     }
     for (let i = this.nBroken; i < s.x.length; i++) {
       const idx = s.x[i];
@@ -36,46 +60,55 @@ class World {
     this.doors = s.d;
   }
   tile(x, y) { return (x < 0 || y < 0 || x >= level.w || y >= level.h) ? '#' : this.grid[y][x]; }
-  doorOpen(ch) { return !!this.doors[ch === 'A' ? 0 : 1]; }
+  doorOpen(ch) { return !!this.doors[this.doorIdx[ch]]; }
 }
 
 // ---------- État global
 const G = {
   role: null,          // 'solo' | 'host' | 'client'
   phase: 'home',       // 'home' | 'lobby' | 'game'
-  myId: 'host',
-  roster: [],          // [{id, name, color}]
+  myId: 'host', hostId: 'host',
+  roster: [],          // [{id, name, color, hat, snd}]
+  samples: {},         // id -> son perso (base64)
+  pick: 0,             // niveau choisi pour le lancement
   sim: null, net: null,
   snaps: [],           // client : tampon d'instantanés
+  clockOff: null,      // client : décalage entre l'horloge locale et les ticks de l'hôte
   current: null,       // instantané affiché
   world: new World(),
   acc: 0, last: performance.now(),
-  paused: false,
-  sendCount: 0, lastInSent: 0,
+  sendCount: 0, lastInSent: 0, lastMsgAt: 0,
   pendingEv: [],
   winShown: false,
+  backup: null, migrating: false, rejoinWait: null,
+  ownFartAt: 0, lastFr: 0,
 };
 
 // ---------- Utilitaires UI
+const SCREENS = ['home', 'lobby', 'menu', 'win', 'settings'];
+let ui = 'home';
 function show(id) {
-  for (const s of ['home', 'lobby', 'menu', 'win']) $(s).classList.toggle('hidden', s !== id);
+  ui = id;
+  for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
+  const playing = G.phase === 'game' && id === null;
+  if (!playing && controls.enabled) controls.reset();
+  controls.enabled = playing;
+  $('menu-paused').classList.toggle('hidden', G.role !== 'solo');
 }
 let toastT;
 function toast(msg, ms = 2500) {
   const el = $('toast'); el.textContent = msg; el.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms);
 }
+function setWait(msg) { $('wait').textContent = msg || ''; $('wait').classList.toggle('hidden', !msg); }
 function myName() {
   const n = $('name').value.trim() || 'Hippo';
   localStorage.setItem('ptp-name', n);
   return n;
 }
-function freeColor() {
-  for (let c = 0; c < 4; c++) if (!G.roster.some(p => p.color === c)) return c;
-  return -1;
-}
 function shareUrl(code) {
   const u = new URL(location.href);
+  for (const k of [...u.searchParams.keys()]) if (!/^peer/.test(k)) u.searchParams.delete(k);
   u.searchParams.set('room', code);
   return u.toString();
 }
@@ -84,23 +117,44 @@ function fmtTime(t) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const nameOf = id => { const p = G.roster.find(p => p.id === id); return p ? p.name : '?'; };
+const colOf = p => COLORS[p.color] || COLORS[0];
+function voiceOf(id) {
+  const p = G.roster.find(p => p.id === id);
+  return { style: p ? p.snd : 'classic', sample: G.samples[id] };
+}
+
+function levelOptions() {
+  return `<optgroup label="🏞️ La Descente (course sur bouées)">${LEVEL_NAMES.slice(RIVER_START).map((n, i) => `<option value="${i + RIVER_START}">${n}</option>`).join('')}</optgroup>` +
+    `<optgroup label="🧗 L'Aventure (plateformes coop)">${LEVEL_NAMES.slice(0, RIVER_START).map((n, i) => `<option value="${i}">${n}</option>`).join('')}</optgroup>`;
+}
+const levelLabel = i => (i >= RIVER_START ? '🏞️ La Descente — ' : '🧗 L\'Aventure — ') + (LEVEL_NAMES[i] || '?');
 
 function renderLobby() {
-  $('lobby-players').innerHTML = G.roster.map(p =>
-    `<li><span class="dot" style="background:${COLORS[p.color]}"></span>${esc(p.name)}${p.id === G.myId ? ' (toi)' : ''}${p.id === 'host' ? ' 👑' : ''}</li>`).join('');
+  $('lobby-players').innerHTML = G.roster.map(p => {
+    const hat = HATS.find(h => h.id === p.hat);
+    const snd = FART_STYLES.find(s => s.id === p.snd);
+    return `<li><span class="dot" style="background:${colOf(p)}"></span>${esc(p.name)}${p.id === G.myId ? ' (toi)' : ''}${p.id === G.hostId ? ' 👑' : ''}` +
+      `<span class="hat">${hat && hat.id !== 'none' ? esc(hat.name) + ' · ' : ''}${snd ? snd.name.split(' ').pop() : ''}</span></li>`;
+  }).join('');
   const n = G.roster.length;
   $('lobby-status').textContent = G.role === 'host'
-    ? `${n}/4 hippo${n > 1 ? 's' : ''}. Envoie le code à tes potes, puis lance !`
+    ? (G.code ? `${n}/4 hippo${n > 1 ? 's' : ''}. Envoie le code à tes potes, puis lance !` : 'Création de la partie…')
     : `${n}/4 hippos. En attente que l'hôte lance la partie…`;
+  $('lobby-level').value = String(G.pick);
+  $('lobby-level-name').textContent = 'Niveau : ' + levelLabel(G.pick);
+  $('btn-start').disabled = G.role === 'host' && !G.code;
 }
 
 // ---------- Accueil
 $('name').value = localStorage.getItem('ptp-name') || '';
-$('level-pick').innerHTML =
-  `<optgroup label="🏞️ La Descente (course sur bouées)">${LEVEL_NAMES.slice(RIVER_START).map((n, i) => `<option value="${i + RIVER_START}">${n}</option>`).join('')}</optgroup>` +
-  `<optgroup label="🧗 L'Aventure (plateformes coop)">${LEVEL_NAMES.slice(0, RIVER_START).map((n, i) => `<option value="${i}">${n}</option>`).join('')}</optgroup>`;
-$('level-pick').value = localStorage.getItem('ptp-level') || String(RIVER_START);
-$('level-pick').onchange = () => localStorage.setItem('ptp-level', $('level-pick').value);
+$('level-pick').innerHTML = levelOptions();
+$('lobby-level').innerHTML = levelOptions();
+$('m-level').innerHTML = levelOptions();
+const savedPick = localStorage.getItem('ptp-pick');
+$('level-pick').value = savedPick !== null && LEVELS[+savedPick] ? savedPick : String(RIVER_START);
+$('level-pick').onchange = () => localStorage.setItem('ptp-pick', $('level-pick').value);
+$('name').addEventListener('change', () => { myName(); sendPrefs(); });
 const qs = new URLSearchParams(location.search);
 if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase().slice(0, 4); }
 
@@ -110,71 +164,120 @@ $('btn-join').onclick = () => { sfx.unlock(); startJoin(); };
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join').click(); });
 $('code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
+function me() { return { id: G.myId, ...publicPrefs(), color: COLORS[prefs.color] ? prefs.color : 0 }; }
+
 function startSolo() {
-  G.role = 'solo'; G.myId = 'host';
-  G.roster = [{ id: 'host', name: myName(), color: 0 }];
+  G.role = 'solo'; G.myId = 'host'; G.hostId = 'host';
+  G.roster = [me()];
+  G.samples = { host: prefs.sample };
+  G.pick = +$('level-pick').value || 0;
   document.body.classList.remove('client');
   beginGame();
 }
 
-function startHost() {
-  if (typeof Peer === 'undefined') { $('home-err').textContent = 'PeerJS non chargé.'; return; }
-  G.role = 'host'; G.myId = 'host';
-  G.roster = [{ id: 'host', name: myName(), color: 0 }];
-  document.body.classList.remove('client');
-  $('lobby-code').textContent = '····';
-  $('btn-start').classList.remove('hidden');
-  $('btn-start').disabled = true;
-  $('btn-share').classList.remove('hidden');
-  G.phase = 'lobby'; show('lobby'); renderLobby();
-  $('lobby-status').textContent = 'Création de la partie…';
-  G.net = new Host({
+// ---------- Hôte
+function pickColor(want, id) {
+  const taken = c => G.roster.some(p => p.id !== id && p.color === c);
+  if (COLORS[want] !== undefined && !taken(want)) return want;
+  for (let c = 0; c < COLORS.length; c++) if (!taken(c)) return c;
+  return 0;
+}
+function welcome(id) {
+  G.net.send(id, { t: 'welcome', v: VERSION, id, roster: G.roster, phase: G.phase, code: G.code, host: G.myId, pick: G.pick });
+  for (const [sid, d] of Object.entries(G.samples)) if (d && sid !== id) G.net.send(id, { t: 'sample', id: sid, d });
+}
+function broadcastRoster() {
+  if (G.role === 'host' && G.net) G.net.broadcast({ t: 'roster', roster: G.roster, host: G.myId, pick: G.pick });
+  if (G.phase === 'lobby') renderLobby();
+}
+function dropPlayer(id, quiet) {
+  const p = G.roster.find(p => p.id === id);
+  if (!p) return;
+  G.roster = G.roster.filter(p => p.id !== id);
+  delete G.samples[id];
+  if (G.sim) G.sim.removePlayer(id);
+  if (G.rejoinWait) G.rejoinWait.delete(id);
+  broadcastRoster();
+  if (!quiet) toast(`${p.name} est parti.`);
+}
+function hostHandlers() {
+  return {
     onOpen: code => {
       G.code = code;
       $('lobby-code').textContent = code;
       $('hud-code').textContent = 'Code : ' + code;
-      $('btn-start').disabled = false;
       renderLobby();
     },
-    onJoin: (id, name) => {
-      if (!G.net || G.role !== 'host') return false;
-      const color = freeColor();
-      if (color < 0) return false;
-      G.roster.push({ id, name, color });
-      G.net.send(id, { t: 'welcome', v: VERSION, id, roster: G.roster, phase: G.phase, code: G.code });
-      G.net.broadcast({ t: 'roster', roster: G.roster });
+    onJoin: (id, msg) => {
+      if (!G.net || G.role !== 'host') return 'Cette partie n\'existe plus.';
+      const name = String(msg.name || 'Hippo').slice(0, 14);
+      let p = G.roster.find(p => p.id === id);
+      const fresh = !p;
+      if (fresh) {
+        if (G.roster.length >= 4) return 'La partie est pleine (4 hippos max).';
+        p = { id };
+        G.roster.push(p);
+      }
+      Object.assign(p, { name, color: pickColor(+msg.color || 0, id), hat: validHat(msg.hat), snd: validSnd(msg.snd) });
+      if (G.rejoinWait) G.rejoinWait.delete(id);
+      welcome(id);
+      broadcastRoster();
       if (G.phase === 'game' && G.sim) G.sim.addPlayer(id, name);
-      toast(`${name} a rejoint la partie !`);
-      sfx.join();
-      renderLobby();
+      if (fresh) { toast(`${name} a rejoint la partie !`); sfx.join(); }
       return true;
     },
     onLeave: id => {
       if (!G.net || G.role !== 'host') return;
-      const p = G.roster.find(p => p.id === id);
-      G.roster = G.roster.filter(p => p.id !== id);
-      if (G.sim) G.sim.removePlayer(id);
-      G.net.broadcast({ t: 'roster', roster: G.roster });
-      if (p) toast(`${p.name} est parti.`);
-      renderLobby();
+      dropPlayer(id);
     },
     onMsg: (id, msg) => {
-      if (!G.sim) return;
-      if (msg.t === 'in') G.sim.setInput(id, msg);
-      else if (msg.t === 'respawn') G.sim.respawn(id);
+      if (msg.t === 'in') { if (G.sim) G.sim.setInput(id, msg); }
+      else if (msg.t === 'respawn') { if (G.sim) G.sim.respawn(id); }
+      else if (msg.t === 'prefs') {
+        const p = G.roster.find(p => p.id === id);
+        if (!p) return;
+        Object.assign(p, { name: String(msg.name || p.name).slice(0, 14), color: pickColor(+msg.color || 0, id), hat: validHat(msg.hat), snd: validSnd(msg.snd) });
+        if (G.sim) { const h = G.sim.hippos.find(h => h.id === id); if (h) h.name = p.name; }
+        broadcastRoster();
+      } else if (msg.t === 'sample') {
+        const d = typeof msg.d === 'string' && msg.d.length < 90000 ? msg.d : '';
+        G.samples[id] = d;
+        G.net.broadcast({ t: 'sample', id, d }, id);
+      } else if (msg.t === 'leave') G.net.kick(id);
+      else if (msg.t === 'moved') onMovedAway(msg.to);
     },
     onError: err => {
       console.error(err);
-      toast('Erreur réseau : ' + (err.type || err.message), 4000);
-      if (G.phase === 'lobby' && !G.code) { $('lobby-status').textContent = 'Impossible de créer la partie (' + (err.type || 'erreur') + ').'; }
+      if (G.phase === 'lobby' && !G.code) {
+        $('lobby-status').textContent = 'Impossible de créer la partie (' + (err.type || 'erreur') + ').';
+        toast('Erreur réseau : ' + (err.type || err.message), 4000);
+      }
     },
-  });
+  };
+}
+
+function startHost() {
+  if (typeof Peer === 'undefined') { $('home-err').textContent = 'PeerJS non chargé.'; return; }
+  G.role = 'host'; G.myId = 'host'; G.hostId = 'host'; G.code = null;
+  G.roster = [me()];
+  G.samples = { host: prefs.sample };
+  G.pick = +$('level-pick').value || 0;
+  document.body.classList.remove('client');
+  $('lobby-code').textContent = '····';
+  G.phase = 'lobby'; show('lobby'); renderLobby();
+  G.net = new Host(hostHandlers());
 }
 
 $('btn-start').onclick = () => {
-  if (G.role !== 'host') return;
+  if (G.role !== 'host' || !G.code) return;
   G.net.broadcast({ t: 'start' });
   beginGame();
+};
+$('lobby-level').onchange = () => {
+  G.pick = +$('lobby-level').value;
+  localStorage.setItem('ptp-pick', String(G.pick));
+  $('level-pick').value = String(G.pick);
+  broadcastRoster();
 };
 $('btn-share').onclick = async () => {
   const url = shareUrl(G.code || '');
@@ -183,38 +286,117 @@ $('btn-share').onclick = async () => {
     if (navigator.share) await navigator.share({ title: 'Pétopotames', text, url });
     else { await navigator.clipboard.writeText(url); toast('Lien copié !'); }
   } catch (e) {
+    if (e && e.name === 'AbortError') return;
     try { await navigator.clipboard.writeText(url); toast('Lien copié !'); } catch (e2) { prompt('Copie ce lien :', url); }
   }
 };
 $('btn-leave').onclick = () => leave();
+
+// ---------- Client
+function clientHandlers() {
+  return {
+    hello: () => publicPrefs(),
+    onOpen: msg => {
+      $('home-err').textContent = '';
+      const wasPlaying = G.phase === 'game';
+      G.myId = msg.id; G.roster = msg.roster; G.code = msg.code; G.hostId = msg.host; G.pick = msg.pick || 0;
+      G.migrating = false; G.lastMsgAt = performance.now();
+      setWait(null);
+      $('lobby-code').textContent = msg.code || '····';
+      $('hud-code').textContent = 'Code : ' + (msg.code || '');
+      if (prefs.snd === 'custom' && prefs.sample) G.net.send({ t: 'sample', d: prefs.sample });
+      if (msg.phase === 'game') { if (!wasPlaying) beginGame(); }
+      else { G.phase = 'lobby'; show('lobby'); renderLobby(); }
+    },
+    onMsg: msg => {
+      G.lastMsgAt = performance.now();
+      if (msg.t === 'roster') { G.roster = msg.roster; G.hostId = msg.host || G.hostId; G.pick = msg.pick ?? G.pick; if (G.phase === 'lobby') renderLobby(); }
+      else if (msg.t === 'start') beginGame();
+      else if (msg.t === 's') onState(msg);
+      else if (msg.t === 'sample') G.samples[msg.id] = msg.d;
+      else if (msg.t === 'bk') G.backup = msg;
+    },
+    onClose: reason => {
+      if (G.phase === 'home') $('home-err').textContent = reason;
+      leave(reason);
+    },
+    onHostLost: why => onHostLost(why),
+  };
+}
 
 function startJoin() {
   const code = $('code').value.trim().toUpperCase();
   if (code.length !== 4) { $('home-err').textContent = 'Le code fait 4 lettres.'; return; }
   if (typeof Peer === 'undefined') { $('home-err').textContent = 'PeerJS non chargé.'; return; }
   $('home-err').textContent = 'Connexion…';
-  G.role = 'client';
+  G.role = 'client'; G.samples = {};
   document.body.classList.add('client');
-  G.net = new Client(code, myName(), {
-    onOpen: msg => {
-      $('home-err').textContent = '';
-      G.myId = msg.id; G.roster = msg.roster; G.code = msg.code;
-      $('lobby-code').textContent = msg.code;
-      $('hud-code').textContent = 'Code : ' + msg.code;
-      $('btn-start').classList.add('hidden');
-      if (msg.phase === 'game') beginGame();
-      else { G.phase = 'lobby'; show('lobby'); renderLobby(); }
-    },
-    onMsg: msg => {
-      if (msg.t === 'roster') { G.roster = msg.roster; renderLobby(); }
-      else if (msg.t === 'start') beginGame();
-      else if (msg.t === 's') onState(msg);
-    },
-    onClose: reason => {
-      if (G.phase === 'home') $('home-err').textContent = reason;
-      leave(reason);
-    },
-  });
+  G.net = new Client(code, clientHandlers());
+}
+
+// ---------- Migration d'hôte : si l'hôte disparaît, le plus ancien des autres joueurs reprend
+function onHostLost(why) {
+  if (G.role !== 'client' || G.migrating) return;
+  G.migrating = true;
+  const old = G.hostId, oldName = nameOf(old);
+  const cands = G.roster.filter(p => p.id !== old).map(p => p.id);
+  G.roster = G.roster.filter(p => p.id !== old);
+  delete G.samples[old];
+  toast(`${oldName} (l'hôte) ${why === 'bye' ? 'est parti' : 'ne répond plus'}…`, 3500);
+  const tryCand = i => {
+    if (!G.net || G.role !== 'client') return;
+    if (i >= cands.length) return leave("L'hôte a quitté la partie.");
+    const c = cands[i];
+    if (c === G.myId) return becomeHost(old);
+    setWait(`🔄 ${nameOf(c)} reprend la partie…`);
+    G.net.migrateTo(c, () => {
+      G.roster = G.roster.filter(p => p.id !== c);
+      tryCand(i + 1);
+    });
+  };
+  tryCand(0);
+}
+
+function becomeHost(oldHost) {
+  const peer = G.net.retire();
+  G.role = 'host'; G.hostId = G.myId; G.migrating = false;
+  document.body.classList.remove('client');
+  G.net = new Host(hostHandlers(), { peer, code: G.code });
+  G.samples[G.myId] = prefs.sample;
+  // Les autres ont quelques secondes pour se reconnecter
+  G.rejoinWait = new Set(G.roster.filter(p => p.id !== G.myId).map(p => p.id));
+  setTimeout(() => { if (G.role === 'host' && G.rejoinWait) { for (const id of [...G.rejoinWait]) dropPlayer(id); G.rejoinWait = null; } }, 12000);
+  if (G.phase === 'game') {
+    const Cls = isRiver() ? RiverSim : Sim;
+    const bk = G.backup && G.backup.lv === level.index ? G.backup : null;
+    G.sim = bk ? Cls.load(level, bk.d) : new Cls(level);
+    G.sim.removePlayer(oldHost);
+    for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
+    G.levelIdx = level.index;
+    G.acc = 0; G.snaps = []; G.pendingEv = [];
+    G.current = G.sim.snapshot();
+    $('w-next').classList.toggle('hidden', !hasNext(level.index));
+  } else renderLobby();
+  setWait(null);
+  if (ui === 'win' || ui === 'menu') show(ui);
+  toast('👑 Tu reprends la partie : tu es le nouvel hôte !', 3500);
+}
+
+// L'ancien hôte apprend que les autres ont continué sans lui : il les rejoint
+function onMovedAway(to) {
+  if (G.role !== 'host' || G.movedTo) return;
+  G.movedTo = to;
+  setTimeout(() => {
+    const keepPhase = G.phase;
+    try { G.net.close(); } catch (e) { /* */ }
+    G.movedTo = null;
+    G.sim = null; G.role = 'client'; G.samples = {}; G.snaps = []; G.clockOff = null;
+    document.body.classList.add('client');
+    toast('La partie a continué sans toi : reconnexion…', 3000);
+    setWait('🔄 Reconnexion à la partie…');
+    G.net = new Client(to, clientHandlers(), { direct: true });
+    if (keepPhase !== 'game') { G.phase = 'home'; show('home'); }
+  }, 800);
 }
 
 // ---------- Partie
@@ -226,28 +408,30 @@ function loadLevel(idx) {
   renderer = isRiver() ? riverRenderer : platRenderer;
   renderer.setLevel(level);
   G.world = new World();
-  G.snaps = []; G.current = null;
-  G.winShown = false;
+  G.snaps = []; G.current = null; G.clockOff = null;
+  G.winShown = false; G.backup = null;
   if (G.phase === 'game') show(null);
   if (G.role !== 'client') {
     G.sim = isRiver() ? new RiverSim(level) : new Sim(level);
     for (const p of G.roster) G.sim.addPlayer(p.id, p.name);
     G.current = G.sim.snapshot();
     if (!isRiver()) G.world.apply(G.current);
+    if (G.role === 'host') { G.pick = idx; broadcastRoster(); }
   }
   $('w-next').classList.toggle('hidden', !hasNext(idx));
-  toast(isRiver() ? '🏞️ ' + LEVEL_NAMES[idx] : 'Niveau ' + LEVEL_NAMES[idx], 2500);
+  $('m-level').value = String(idx);
+  toast(levelLabel(idx), 2500);
 }
 
 function beginGame() {
   G.phase = 'game';
-  G.paused = false; G.winShown = false;
-  G.snaps = []; G.current = null; G.world = new World();
+  G.winShown = false;
+  G.snaps = []; G.current = null; G.world = new World(); G.clockOff = null;
+  G.lastMsgAt = performance.now(); G.lastFr = controls.fr;
   show(null);
   $('hud').classList.remove('hidden');
   $('hud-code').classList.toggle('hidden', G.role === 'solo');
-  controls.enabled = true;
-  if (G.role !== 'client') loadLevel(+$('level-pick').value || 0);
+  if (G.role !== 'client') loadLevel(G.pick);
   if (controls.touchMode) {
     requestFullscreen();
     checkOrientation();
@@ -259,22 +443,32 @@ function beginGame() {
 function onState(msg) {
   const s = msg.s;
   if ((s.lv || 0) !== level.index) loadLevel(s.lv || 0);
-  G.snaps.push({ t: performance.now(), s });
-  if (G.snaps.length > 30) G.snaps.shift();
+  const last = G.snaps[G.snaps.length - 1];
+  // Nouveau niveau, redémarrage ou nouvel hôte : on repart de zéro
+  if (last && (s.g !== last.s.g || s.k <= last.s.k)) { G.snaps = []; G.clockOff = null; }
+  const now = performance.now();
+  const off = now - s.k * TICK_MS;
+  if (G.clockOff === null || off < G.clockOff) G.clockOff = off;
+  else G.clockOff += (off - G.clockOff) * 0.02;   // suit doucement si l'hôte ralentit
+  G.snaps.push({ k: s.k, s });
+  if (G.snaps.length > 40) G.snaps.shift();
   if (!isRiver()) G.world.apply(s);
   for (const e of msg.ev || []) playEvent(e);
 }
 
 function playEvent(e) {
   renderer.onEvent(e, G.roster);
-  const me = G.current && G.current.h.find(h => h[0] === G.myId);
+  const meH = G.current && G.current.h.find(h => h[0] === G.myId);
   let vol = 1;
-  if (me && e.x !== undefined) {
-    const d = Math.hypot(me[1] - e.x, me[2] - e.y);
+  if (meH && e.x !== undefined) {
+    const d = Math.hypot(meH[1] - e.x, meH[2] - e.y);
     vol = Math.max(0.15, 1 - d / 1400);
   }
   switch (e.t) {
-    case 'fart': sfx.fart(e.c, e.id === G.myId ? 1 : vol * 0.8); break;
+    case 'fart':
+      // mon propre prout a déjà été joué au moment où j'ai lâché le bouton
+      if (e.id === G.myId && G.role === 'client' && performance.now() - G.ownFartAt < 800) { G.ownFartAt = 0; break; }
+      sfx.fart(e.c, e.id === G.myId ? 1 : vol * 0.8, voiceOf(e.id)); break;
     case 'dry': if (e.id === G.myId) sfx.dry(); break;
     case 'bean': sfx.bean(); break;
     case 'melon': sfx.melon(); break;
@@ -282,6 +476,7 @@ function playEvent(e) {
     case 'cp': sfx.checkpoint(); break;
     case 'break': sfx.breakWall(); break;
     case 'fire': sfx.fire(); break;
+    case 'spring': sfx.spring(); break;
     case 'geyser': sfx.breakWall(); break;
     case 'boost': sfx.bean(); break;
     case 'chili': sfx.melon(); sfx.fire(); break;
@@ -293,58 +488,96 @@ function playEvent(e) {
     case 'finish': sfx.checkpoint(); break;
     case 'door': sfx.door(); break;
     case 'plate': sfx.plate(); break;
-    case 'win': sfx.win(); break;
+    case 'win': sfx.win(voiceOf(G.myId)); break;
   }
 }
 
-// Instantané interpolé côté client
-function interpolated() {
+// Instantané affiché côté client : les autres sont interpolés (léger retard pour lisser),
+// mon hippo est pris dans le dernier état reçu et prolongé selon sa vitesse (plus réactif).
+function interpolated(now) {
   const S = G.snaps;
   if (!S.length) return null;
-  const rt = performance.now() - INTERP_DELAY;
+  const nowK = (now - G.clockOff) / TICK_MS;
+  const rk = nowK - INTERP_DELAY / TICK_MS;
   let i = S.length - 1;
-  while (i > 0 && S[i - 1].t > rt) i--;
-  if (i === 0) return S[0].s;
-  const a = S[i - 1], b = S[i];
-  if (rt >= b.t) return b.s;
-  const k = (rt - a.t) / Math.max(1, b.t - a.t);
-  const out = { ...b.s };
-  out.h = b.s.h.map(hb => {
-    const ha = a.s.h.find(x => x[0] === hb[0]);
-    if (!ha || (ha[8] & 1) !== (hb[8] & 1) || Math.abs(ha[1] - hb[1]) > 200) return hb;
-    const r = hb.slice();
-    r[1] = ha[1] + (hb[1] - ha[1]) * k; r[2] = ha[2] + (hb[2] - ha[2]) * k;
-    return r;
-  });
-  if (b.s.br && a.s.br) out.br = b.s.br.map((bb, j) => { const ba = a.s.br[j]; return ba ? [ba[0] + (bb[0] - ba[0]) * k, ba[1] + (bb[1] - ba[1]) * k] : bb; });
-  if (b.s.c) out.c = b.s.c.map((cb, j) => {
-    const ca = a.s.c[j];
-    return ca ? [ca[0] + (cb[0] - ca[0]) * k, ca[1] + (cb[1] - ca[1]) * k] : cb;
-  });
+  while (i > 0 && S[i - 1].k > rk) i--;
+  let out;
+  if (i === 0 || rk >= S[i].k) out = { ...S[i].s };
+  else {
+    const a = S[i - 1], b = S[i];
+    const k = (rk - a.k) / Math.max(1, b.k - a.k);
+    const lerp2 = (pa, pb) => pa ? [pa[0] + (pb[0] - pa[0]) * k, pa[1] + (pb[1] - pa[1]) * k] : pb;
+    out = { ...b.s };
+    out.h = b.s.h.map(hb => {
+      const ha = a.s.h.find(x => x[0] === hb[0]);
+      if (!ha || (ha[8] & 1) !== (hb[8] & 1) || Math.abs(ha[1] - hb[1]) > 200 || Math.abs(ha[2] - hb[2]) > 200) return hb;
+      const r = hb.slice();
+      r[1] = ha[1] + (hb[1] - ha[1]) * k; r[2] = ha[2] + (hb[2] - ha[2]) * k;
+      return r;
+    });
+    if (b.s.br && a.s.br) out.br = b.s.br.map((bb, j) => lerp2(a.s.br[j], bb));
+    if (b.s.c && a.s.c) out.c = b.s.c.map((cb, j) => lerp2(a.s.c[j], cb));
+    if (b.s.mv && a.s.mv) out.mv = b.s.mv.map((mb, j) => lerp2(a.s.mv[j], mb));
+  }
+  // Mon hippo : dernier état connu + prédiction courte
+  const last = S[S.length - 1];
+  const mine = last.s.h.find(h => h[0] === G.myId);
+  if (mine) {
+    const r = mine.slice();
+    if (!(r[8] & 1)) {
+      const ahead = Math.max(0, Math.min(4, nowK - last.k)) / 60;
+      r[1] += r[3] * ahead; r[2] += r[4] * ahead;
+    }
+    out.h = out.h.map(h => h[0] === G.myId ? r : h);
+    if (!out.h.some(h => h[0] === G.myId)) out.h = [...out.h, r];
+  }
   return out;
+}
+
+// Ma visée s'affiche tout de suite, sans attendre l'aller-retour réseau
+function echoAim(s) {
+  const mag = Math.hypot(controls.ax, controls.ay);
+  return { ...s, h: s.h.map(h => {
+    if (h[0] !== G.myId) return h;
+    const r = h.slice();
+    if (mag > 0.3) { r[9] = Math.round(controls.ax / mag * 100); r[10] = Math.round(controls.ay / mag * 100); }
+    else if (!isRiver()) { r[9] = 0; r[10] = -100; }
+    return r;
+  }) };
 }
 
 function sendInput(now) {
   if (G.role === 'client') {
-    if (controls.changed && now - G.lastInSent > 30 || now - G.lastInSent > 250) {
+    if (G.migrating) return;
+    if ((controls.changed && now - G.lastInSent > 30) || now - G.lastInSent > 250) {
       G.net.send({ t: 'in', ...controls.state() });
       controls.changed = false; G.lastInSent = now;
+    }
+    // Son de mon prout joué tout de suite si je chargeais (l'hôte confirmera)
+    if (controls.fr !== G.lastFr) {
+      G.lastFr = controls.fr;
+      const meH = G.current && G.current.h.find(h => h[0] === G.myId);
+      if (meH && (meH[8] & 4)) { sfx.fart(meH[6] / 100, 1, voiceOf(G.myId)); G.ownFartAt = performance.now(); }
     }
   } else if (G.sim) {
     G.sim.setInput(G.myId, controls.state());
   }
 }
 
+const paused = () => G.role === 'solo' && ui !== null && ui !== 'win';
+
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - G.last) / 1000);
+  const rawDt = (now - G.last) / 1000;
+  const dt = Math.min(0.1, rawDt);
   G.last = now;
   if (G.phase !== 'game') return;
+  if (rawDt > 1) G.lastMsgAt = now;      // on sort de veille : on laisse le temps aux messages d'arriver
   controls.pollGamepad();
   sendInput(now);
 
   if (G.role !== 'client' && G.sim) {
-    G.acc += dt;
+    if (!paused()) G.acc += dt;
     let steps = 0;
     while (G.acc >= DT && steps < 6) {
       G.sim.step(DT);
@@ -357,14 +590,23 @@ function frame(now) {
           G.net.broadcast({ t: 's', s: G.sim.snapshot(), ev: G.pendingEv });
           G.pendingEv = [];
         }
+        if (G.sendCount % BACKUP_EVERY === 0) {
+          const succ = G.roster.find(p => p.id !== G.myId);
+          if (succ) G.net.send(succ.id, { t: 'bk', lv: level.index, d: G.sim.save() });
+        }
       }
     }
     if (steps >= 6) G.acc = 0;
     G.current = G.sim.snapshot();
     if (!isRiver()) G.world.apply(G.current);
   } else if (G.role === 'client') {
-    const s = interpolated();
+    const s = interpolated(now);
     if (s) G.current = s;
+    if (!G.migrating) {
+      const silent = now - G.lastMsgAt;
+      if (silent > HOST_TIMEOUT) { setWait(null); G.net.lost('timeout'); }
+      else setWait(silent > 1500 ? '⏳ L\'hôte ne répond plus…' : null);
+    }
   }
 
   const s = G.current;
@@ -374,31 +616,33 @@ function frame(now) {
     ctx.fillStyle = '#7fd3ff'; ctx.fillRect(0, 0, renderer.w, renderer.h);
     return;
   }
-  const res = renderer.draw(s, G.world, G.myId, G.roster, dt);
+  const res = renderer.draw(echoAim(s), G.world, G.myId, G.roster, paused() ? 0 : dt);
   const ctx = renderer.ctx;
   controls.drawOverlay(ctx, renderer.w, renderer.h, res && res.me);
   $('hud-melons').textContent = `🍈 ${s.m.filter(Boolean).length}/${s.m.length}`;
   $('hud-time').textContent = '⏱ ' + fmtTime(s.w ? s.w.time : s.tm);
 
   if (s.w && !G.winShown) showWin(s.w);
-  if (!s.w && G.winShown) { G.winShown = false; show(null); }
+  if (!s.w && G.winShown) { G.winShown = false; if (ui === 'win') show(null); }
 }
 requestAnimationFrame(frame);
 
 function showWin(w) {
   G.winShown = true;
-  if (w.kind === 'race') return showRace(w);
-  $('win-title').textContent = '🎉 Tout le monde est dans la boue !';
-  $('win-summary').textContent = `Temps : ${fmtTime(w.time)} — Melons dorés : ${w.melons}/${w.total}`;
-  const rows = w.stats.map(st => {
-    const p = G.roster.find(p => p.id === st.id);
-    const col = p ? COLORS[p.color] : '#ccc';
-    return `<tr><td><span class="dot" style="display:inline-block;vertical-align:middle;background:${col}"></span> ${esc(st.name)}</td><td>${st.farts}</td><td>${st.deaths}</td><td>${st.melons}</td></tr>`;
-  }).join('');
-  $('win-table').innerHTML = `<tr><th>Hippo</th><th>💨 Prouts</th><th>💀 Chutes</th><th>🍈</th></tr>${rows}`;
-  const champ = [...w.stats].sort((a, b) => b.farts - a.farts)[0];
-  $('win-champ').textContent = champ ? `🏆 Champion du prout : ${champ.name} (${champ.farts} prouts)` : '';
-  show('win');
+  if (w.kind === 'race') showRace(w);
+  else {
+    $('win-title').textContent = '🎉 Tout le monde est dans la boue !';
+    $('win-summary').textContent = `Temps : ${fmtTime(w.time)} — Melons dorés : ${w.melons}/${w.total}`;
+    const rows = w.stats.map(st => {
+      const p = G.roster.find(p => p.id === st.id);
+      const col = p ? colOf(p) : '#ccc';
+      return `<tr><td><span class="dot" style="display:inline-block;vertical-align:middle;background:${col}"></span> ${esc(st.name)}</td><td>${st.farts}</td><td>${st.deaths}</td><td>${st.melons}</td></tr>`;
+    }).join('');
+    $('win-table').innerHTML = `<tr><th>Hippo</th><th>💨 Prouts</th><th>💀 Chutes</th><th>🍈</th></tr>${rows}`;
+    const champ = [...w.stats].sort((a, b) => b.farts - a.farts)[0];
+    $('win-champ').textContent = champ ? `🏆 Champion du prout : ${champ.name} (${champ.farts} prouts)` : '';
+  }
+  if (ui !== 'settings') show('win');
 }
 
 function showRace(w) {
@@ -407,7 +651,7 @@ function showRace(w) {
   $('win-summary').textContent = `Melons dorés ramassés : ${w.melons}/${w.total}`;
   const rows = w.stats.map(st => {
     const p = G.roster.find(p => p.id === st.id);
-    const col = p ? COLORS[p.color] : '#ccc';
+    const col = p ? colOf(p) : '#ccc';
     return `<tr><td>${medal[st.place] || st.place}</td><td><span class="dot" style="display:inline-block;vertical-align:middle;background:${col}"></span> ${esc(st.name)}</td><td>${st.time !== null ? fmtTime(st.time) : '—'}</td><td>${st.farts}</td><td>${st.bites}</td><td>${st.bumps}</td></tr>`;
   }).join('');
   $('win-table').innerHTML = `<tr><th></th><th>Hippo</th><th>⏱</th><th>💨</th><th>🐊</th><th>💥</th></tr>${rows}`;
@@ -415,20 +659,21 @@ function showRace(w) {
   const croc = [...w.stats].sort((a, b) => b.bites - a.bites)[0];
   $('win-champ').innerHTML = (champ ? `🏆 Champion du prout : ${esc(champ.name)} (${champ.farts})` : '') +
     (croc && croc.bites ? `<br>🐊 Croquettes préférées : ${esc(croc.name)} (${croc.bites} morsure${croc.bites > 1 ? "s" : ""})` : '');
-  show('win');
 }
 
 // ---------- Menu
-$('btn-menu').onclick = () => { show('menu'); };
-$('m-resume').onclick = () => show(null);
+$('btn-menu').onclick = () => { $('m-level').value = String(level.index ?? 0); show('menu'); };
+$('m-resume').onclick = () => show(G.winShown ? 'win' : null);
 $('m-respawn').onclick = () => {
   if (G.role === 'client') G.net.send({ t: 'respawn' });
-  else G.sim && G.sim.respawn(G.myId);
+  else if (G.sim) G.sim.respawn(G.myId);
   show(null);
 };
 $('m-restart').onclick = () => restart();
+$('m-go').onclick = () => { if (G.role !== 'client' && G.sim) { loadLevel(+$('m-level').value); show(null); } };
 $('w-again').onclick = () => restart();
 $('w-next').onclick = () => nextLevel();
+$('w-menu').onclick = () => { $('m-level').value = String(level.index ?? 0); show('menu'); };
 $('m-full').onclick = () => { requestFullscreen(); show(null); };
 $('m-quit').onclick = () => leave();
 $('w-quit').onclick = () => leave();
@@ -453,16 +698,127 @@ function restart() {
 }
 
 function leave(reason) {
-  if (G.net) {
-    if (G.role === 'host') G.net.close(); else G.net.close();
-  }
-  G.net = null; G.sim = null; G.phase = 'home'; G.role = null; G.current = null;
-  controls.enabled = false;
+  if (G.net) { const n = G.net; G.net = null; n.close(); }
+  G.sim = null; G.phase = 'home'; G.role = null; G.current = null; G.migrating = false; G.rejoinWait = null;
+  G.backup = null; G.snaps = [];
+  setWait(null);
   $('hud').classList.add('hidden');
   $('rotate').classList.add('hidden');
   show('home');
-  if (reason) { $('home-err').textContent = reason; toast(reason, 4000); }
+  $('home-err').textContent = reason || '';
+  if (reason) toast(reason, 4000);
 }
+
+// ---------- Personnalisation
+let settingsBack = 'home';
+function openSettings() {
+  settingsBack = ui;
+  renderSettings();
+  show('settings');
+}
+$('btn-settings').onclick = () => { sfx.unlock(); openSettings(); };
+$('btn-lobby-settings').onclick = () => { sfx.unlock(); openSettings(); };
+$('m-settings').onclick = () => { sfx.unlock(); openSettings(); };
+$('set-ok').onclick = () => { savePrefs(); applyPrefs(); sendPrefs(); drawPreview($('home-preview')); show(settingsBack === 'settings' ? 'home' : settingsBack); };
+
+function takenColors() { return new Set(G.roster.filter(p => p.id !== G.myId).map(p => p.color)); }
+function renderSettings() {
+  const taken = G.phase === 'home' ? new Set() : takenColors();
+  $('set-colors').innerHTML = COLORS.map((c, i) =>
+    `<button data-c="${i}" class="${i === prefs.color ? 'sel' : ''} ${taken.has(i) ? 'taken' : ''}" style="background:${c}" aria-label="${COLOR_NAMES[i]}" title="${COLOR_NAMES[i]}${taken.has(i) ? ' (déjà prise)' : ''}"></button>`).join('');
+  $('set-hats').innerHTML = HATS.map(h => `<button data-h="${h.id}" class="${h.id === prefs.hat ? 'sel' : ''}">${h.name}</button>`).join('');
+  $('set-sounds').innerHTML = FART_STYLES.map(s => `<button data-s="${s.id}" class="${s.id === prefs.snd ? 'sel' : ''}">${s.name}</button>`).join('');
+  $('set-custom').classList.toggle('hidden', prefs.snd !== 'custom');
+  $('set-custom-status').textContent = prefs.sample ? `✅ Ton son est prêt (${(decodeLen(prefs.sample) / 16000).toFixed(1)} s). Touche « Mon son » pour l'écouter.` : 'Enregistre-toi (2,5 s max) ou importe un fichier son.';
+  $('set-vol').value = String(sfx.volume);
+  $('set-zoom').value = String(prefs.zoom);
+  $('set-lefty').checked = !!prefs.lefty;
+  drawPreview($('set-preview'));
+}
+const decodeLen = b64 => Math.floor(b64.length * 3 / 4);
+$('set-colors').onclick = e => { const b = e.target.closest('button'); if (!b) return; prefs.color = +b.dataset.c; renderSettings(); };
+$('set-hats').onclick = e => { const b = e.target.closest('button'); if (!b) return; prefs.hat = b.dataset.h; renderSettings(); };
+$('set-sounds').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  prefs.snd = b.dataset.s; renderSettings();
+  sfx.unlock();
+  if (prefs.snd !== 'custom' || prefs.sample) sfx.fart(0.3 + Math.random() * 0.7, 1, { style: prefs.snd, sample: prefs.sample });
+};
+$('set-vol').oninput = () => { sfx.setVolume(+$('set-vol').value); };
+$('set-vol').onchange = () => { sfx.unlock(); sfx.fart(0.5, 1, { style: prefs.snd, sample: prefs.sample }); };
+$('set-zoom').oninput = () => { prefs.zoom = +$('set-zoom').value; };
+$('set-lefty').onchange = () => { prefs.lefty = $('set-lefty').checked; };
+$('set-rec').onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('set-custom-status').textContent = '❌ Pas de micro accessible sur ce navigateur. Essaie « Importer ».'; return; }
+  $('set-rec').disabled = true;
+  try {
+    const code = await sfx.record(2.5, left => { $('set-custom-status').textContent = `🔴 Enregistrement… ${left.toFixed(1)} s — fais ton plus beau prout !`; });
+    prefs.sample = code; savePrefs();
+    renderSettings();
+    sfx.fart(0.5, 1, { style: 'custom', sample: code });
+  } catch (e) {
+    $('set-custom-status').textContent = '❌ ' + (e && e.name === 'NotAllowedError' ? 'Micro refusé. Autorise le micro, ou importe un fichier.' : (e.message || 'Échec de l\'enregistrement'));
+  }
+  $('set-rec').disabled = false;
+};
+$('set-file').onclick = () => $('set-file-input').click();
+$('set-file-input').onchange = async () => {
+  const f = $('set-file-input').files[0];
+  $('set-file-input').value = '';
+  if (!f) return;
+  if (f.size > 15e6) { $('set-custom-status').textContent = '❌ Fichier trop gros (15 Mo max).'; return; }
+  $('set-custom-status').textContent = '⏳ Préparation du son…';
+  try {
+    prefs.sample = await sfx.importFile(f); savePrefs();
+    renderSettings();
+    sfx.fart(0.5, 1, { style: 'custom', sample: prefs.sample });
+  } catch (e) {
+    $('set-custom-status').textContent = '❌ Impossible de lire ce fichier son (' + (e && e.message || 'format inconnu') + ').';
+  }
+};
+
+// Envoie mes réglages aux autres (en partie)
+function sendPrefs() {
+  const pub = publicPrefs();
+  if (G.role === 'client' && G.net) {
+    G.net.send({ t: 'prefs', ...pub });
+    if (pub.snd === 'custom' && prefs.sample) G.net.send({ t: 'sample', d: prefs.sample });
+  } else if (G.role === 'host' || G.role === 'solo') {
+    const p = G.roster.find(p => p.id === G.myId);
+    if (p) Object.assign(p, pub, { color: pickColor(pub.color, G.myId) });
+    if (G.sim) { const h = G.sim.hippos.find(h => h.id === G.myId); if (h) h.name = pub.name; }
+    G.samples[G.myId] = prefs.sample;
+    if (G.role === 'host' && G.net) G.net.broadcast({ t: 'sample', id: G.myId, d: prefs.snd === 'custom' ? prefs.sample : '' });
+    broadcastRoster();
+  }
+}
+
+// Aperçu animé de mon hippo
+const preview = { r: new Renderer(document.createElement('canvas'), level), t: 0 };
+function drawPreview(cv) {
+  if (!cv || !cv.clientWidth) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#5fbf3f'; ctx.fillRect(0, h - 10, w, 10);
+  const sc = Math.min(w / 80, h / 58);
+  ctx.translate(w / 2, h - 10 - 18 * sc);
+  ctx.scale(sc, sc);
+  const r = preview.r;
+  r.ctx = ctx; r.time = preview.t;
+  const bob = Math.sin(preview.t * 3);
+  r.drawHippo({ x: 0, y: 0, vx: 0, vy: 0, facing: 1, charging: false, charge: 0, grounded: true, squash: Math.max(0, bob) * 0.3, aimX: 0, aimY: -1 },
+    COLORS[prefs.color] || COLORS[0], true, prefs.hat);
+}
+setInterval(() => {
+  preview.t += 0.05;
+  if (ui === 'settings') drawPreview($('set-preview'));
+  else if (ui === 'home') drawPreview($('home-preview'));
+}, 50);
+drawPreview($('home-preview'));
 
 // ---------- Mobile : plein écran, orientation, écran allumé
 function requestFullscreen() {
@@ -484,13 +840,18 @@ async function keepAwake() {
   try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { /* */ }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && G.phase === 'game') keepAwake(); });
-window.addEventListener('resize', () => { platRenderer.resize(); riverRenderer.resize(); checkOrientation(); });
-window.addEventListener('orientationchange', () => setTimeout(() => { platRenderer.resize(); riverRenderer.resize(); checkOrientation(); }, 200));
+const onResize = () => { platRenderer.resize(); riverRenderer.resize(); checkOrientation(); };
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
 document.addEventListener('touchstart', () => sfx.unlock(), { passive: true });
 document.addEventListener('keydown', e => {
   sfx.unlock();
-  if (e.code === 'Escape' && G.phase === 'game') show($('menu').classList.contains('hidden') ? 'menu' : null);
+  if (e.code === 'Escape' && G.phase === 'game') {
+    if (ui === null) show('menu');
+    else if (ui === 'menu') show(G.winShown ? 'win' : null);
+    else if (ui === 'settings') $('set-ok').click();
+  }
 });
 
 // Pour les tests automatisés
-window.__ptp = { G, get level() { return level; }, T, loadLevel };
+window.__ptp = { G, get level() { return level; }, T, loadLevel, prefs, sfx };

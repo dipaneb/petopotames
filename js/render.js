@@ -1,6 +1,7 @@
 // Rendu Canvas 2D. Dessine un "instantané" (snapshot) du jeu.
-import { T } from './level.js?v=5';
-import { R, CRATE_H, COLORS, GAS_MAX } from './sim.js?v=5';
+import { T } from './level.js?v=6';
+import { R, CRATE_H, GAS_MAX } from './sim.js?v=6';
+import { COLORS, colorOf, hatOf, drawHatSide } from './skins.js?v=6';
 
 const THEMES = {
   meadow: { sky: ['#7fd3ff', '#d9f4ff'], cloud: 'rgba(255,255,255,0.85)', hill: 'rgba(150, 210, 140, 0.55)',
@@ -11,6 +12,12 @@ const THEMES = {
     dirt: '#5d5368', dirt2: '#4c4357', grass: '#7a6e8a', grass2: '#685d78', acid: '#7ee04f', acid2: '#b8ff8a' },
   volcano: { sky: ['#ff6a3d', '#ffc58a'], cloud: 'rgba(90,70,70,0.45)', hill: 'rgba(120, 50, 40, 0.5)',
     dirt: '#5a3a32', dirt2: '#4a2e28', grass: '#3d2a26', grass2: '#2e1f1c', acid: '#ff5a1f', acid2: '#ffc23d' },
+  ice: { sky: ['#a9d8ff', '#eef8ff'], cloud: 'rgba(255,255,255,0.9)', hill: 'rgba(215, 235, 250, 0.8)',
+    dirt: '#7d8fa6', dirt2: '#6c7d93', grass: '#f4fbff', grass2: '#cfe6f5', acid: '#3fb6e8', acid2: '#bdeeff' },
+  forest: { sky: ['#8fdc9a', '#e8ffd9'], cloud: 'rgba(255,255,255,0.7)', hill: 'rgba(50, 130, 70, 0.5)',
+    dirt: '#6b4a2b', dirt2: '#5a3d22', grass: '#3fa34d', grass2: '#2e8a3c', acid: '#a35cd6', acid2: '#d9a6ff' },
+  night: { sky: ['#1b2350', '#4a3a78'], cloud: 'rgba(200,200,255,0.18)', hill: 'rgba(40, 40, 90, 0.6)',
+    dirt: '#4b3b57', dirt2: '#3d3048', grass: '#3f8f6f', grass2: '#2f7058', acid: '#b14cff', acid2: '#e0a0ff', stars: true },
 };
 const PLATE_COLS = ['#ff5d5d', '#4f7dff', '#ffb020', '#b05dff'];
 
@@ -35,9 +42,16 @@ export class Renderer {
     this.th = THEMES[level.theme] || THEMES.meadow;
     this.cam = { x: level.spawn.x, y: level.spawn.y, z: 1, init: false };
     this.parts = []; this.texts = []; this.doorAmt = {};
+    this.plateCells = (level.plates || []).map(p => {
+      const cells = [];
+      (level.tiles || []).forEach((r, y) => [...r].forEach((ch, x) => { if (ch === p.id) cells.push([x, y]); }));
+      return cells;
+    });
   }
 
   plateIdx(ch) { return this.level.plates.findIndex(p => p.id === ch || p.door === ch); }
+  // Couleur commune à une porte et à tous ses boutons
+  doorCol(door) { return PLATE_COLS[Math.max(0, this.level.plates.findIndex(p => p.door === door)) % PLATE_COLS.length]; }
 
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -102,26 +116,32 @@ export class Renderer {
     const hippos = snap.h.map(unpackHippo);
     const me = hippos.find(h => h.id === myId);
 
-    // Caméra : suit mon hippo, dézoome pour garder l'équipe
-    const baseZ = Math.min(this.h / (10.5 * T), this.w / (17 * T));
+    // Caméra : zoom fixe (réglable), suit mon hippo avec un peu d'anticipation.
+    // Les copains hors écran sont signalés par des flèches au bord.
+    const baseZ = Math.min(this.h / (10.5 * T), this.w / (17 * T)) * (this.zoomMul || 1);
     const alive = hippos.filter(h => !h.dead);
-    let tx, ty, tz = baseZ;
-    if (alive.length) {
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const h of alive) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); y0 = Math.min(y0, h.y); y1 = Math.max(y1, h.y); }
-      const fit = Math.min(this.w / (x1 - x0 + 8 * T), this.h / (y1 - y0 + 6 * T));
-      tz = Math.max(baseZ * 0.6, Math.min(baseZ, fit));
-      if (me && !me.dead) {
-        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        const visW = this.w / tz, visH = this.h / tz;
-        tx = clamp(cx, me.x - visW * 0.35, me.x + visW * 0.35);
-        ty = clamp(cy, me.y - visH * 0.3, me.y + visH * 0.3);
-      } else { tx = (x0 + x1) / 2; ty = (y0 + y1) / 2; }
-    } else { tx = this.cam.x; ty = this.cam.y; }
+    let tx = this.cam.x, ty = this.cam.y;
+    const tz = baseZ;
+    if (me && !me.dead) {
+      const visW = this.w / tz, visH = this.h / tz;
+      tx = me.x + clamp(me.vx * 0.18, -visW * 0.15, visW * 0.15);
+      ty = me.y - T * 0.5 + clamp(me.vy * 0.08, -visH * 0.1, visH * 0.12);
+      // Si toute l'équipe tient dans l'écran, on se recentre un peu vers elle
+      const others = alive.filter(h => h !== me);
+      if (others.length) {
+        let x0 = me.x, x1 = me.x, y0 = me.y, y1 = me.y;
+        for (const h of others) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); y0 = Math.min(y0, h.y); y1 = Math.max(y1, h.y); }
+        if (x1 - x0 < visW * 0.7 && y1 - y0 < visH * 0.6) { tx += ((x0 + x1) / 2 - tx) * 0.35; ty += ((y0 + y1) / 2 - ty) * 0.35; }
+      }
+    } else if (!me && alive.length) {
+      tx = alive.reduce((a, h) => a + h.x, 0) / alive.length; ty = alive.reduce((a, h) => a + h.y, 0) / alive.length;
+    }
+    // (mort : la caméra reste sur place jusqu'à la réapparition)
     const k = this.cam.init ? 1 - Math.exp(-dt * 6) : 1;
+    const kz = this.cam.init ? 1 - Math.exp(-dt * 4) : 1;
     this.cam.init = true;
-    this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
-    this.cam.z += (tz - this.cam.z) * k;
+    this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * kz;
+    this.cam.z = tz;
     const z = this.cam.z;
     const vw = this.w / z, vh = this.h / z;
     this.cam.x = clamp(this.cam.x, vw / 2, Math.max(vw / 2, L.w * T - vw / 2));
@@ -140,15 +160,17 @@ export class Renderer {
     this.drawHills(view);
     this.drawTiles(world, snap, view, dt);
     this.drawVents(view);
+    if (snap.mv) for (let i = 0; i < snap.mv.length; i++) this.drawMover(L.movers[i], snap.mv[i][0], snap.mv[i][1]);
     this.drawSigns(view);
     this.drawItems(snap, world);
     for (const c of snap.c) this.drawCrate(c[0], c[1]);
     // hippos : le mien au-dessus
     const sorted = [...hippos].sort((a, b) => (a.id === myId) - (b.id === myId));
-    for (const h of sorted) if (!h.dead) this.drawHippo(h, colorOf(roster, h.id), h.id === myId);
+    for (const h of sorted) if (!h.dead) this.drawHippo(h, colorOf(roster, h.id), h.id === myId, hatOf(roster, h.id));
     this.drawParticles(dt);
     for (const h of hippos) if (!h.dead) this.drawLabel(h, roster, h.id === myId);
     ctx.restore();
+    this.drawOffscreen(hippos, roster, myId, z);
     return { me, hippos };
   }
 
@@ -157,6 +179,14 @@ export class Renderer {
     const g = ctx.createLinearGradient(0, 0, 0, this.h);
     g.addColorStop(0, this.th.sky[0]); g.addColorStop(1, this.th.sky[1]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
+    if (this.th.stars) {
+      ctx.fillStyle = 'rgba(255,255,240,0.8)';
+      for (let i = 0; i < 40; i++) {
+        const x = ((i * 211 - this.cam.x * 0.05) % this.w + this.w) % this.w, y = (i * 97) % (this.h * 0.6);
+        const tw = 1 + Math.sin(this.time * 2 + i) * 0.6;
+        ctx.fillRect(x, y, tw, tw);
+      }
+    }
     if (!this.th.cloud) return;
     // nuages
     ctx.fillStyle = this.th.cloud;
@@ -185,7 +215,7 @@ export class Renderer {
     const tx0 = Math.max(0, Math.floor(v.x0 / T)), tx1 = Math.min(L.w - 1, Math.floor(v.x1 / T));
     const ty0 = Math.max(0, Math.floor(v.y0 / T)), ty1 = Math.min(L.h - 1, Math.floor(v.y1 / T));
     const th = this.th;
-    const solid = (x, y) => { const c = world.tile(x, y); return c === '#' || c === 'X' || c === 'W'; };
+    const solid = (x, y) => { const c = world.tile(x, y); return c === '#' || c === 'X' || c === 'W' || c === 'I'; };
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const ch = world.tile(x, y);
       const px = x * T, py = y * T;
@@ -199,6 +229,20 @@ export class Renderer {
           ctx.fillStyle = th.grass; ctx.fillRect(px, py, T + 0.5, 9);
           ctx.fillStyle = th.grass2; ctx.fillRect(px, py + 7, T + 0.5, 3);
         }
+      } else if (ch === 'I') {
+        ctx.fillStyle = '#bfe8ff'; ctx.fillRect(px, py, T + 0.5, T + 0.5);
+        ctx.fillStyle = '#e8f8ff'; ctx.fillRect(px, py, T + 0.5, 6);
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px + 8, py + 14); ctx.lineTo(px + 18, py + 10); ctx.moveTo(px + 22, py + 28); ctx.lineTo(px + 32, py + 22); ctx.stroke();
+        ctx.strokeStyle = 'rgba(80,140,190,0.35)'; ctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1);
+      } else if (ch === 'M') {
+        const sq = 1 + Math.sin(this.time * 6 + x) * 0.04;
+        ctx.fillStyle = '#f3e2c4'; ctx.fillRect(px + 13, py + 18, 14, T - 18);
+        ctx.fillStyle = '#e53935';
+        ctx.beginPath(); ctx.ellipse(px + 20, py + 20, 21 * sq, 18 / sq, 0, Math.PI, 0); ctx.fill();
+        ctx.fillRect(px - 1, py + 18, T + 2, 5);
+        ctx.fillStyle = '#fff';
+        for (const [ox, oy, r] of [[10, 12, 3.5], [22, 7, 4], [31, 14, 3]]) { ctx.beginPath(); ctx.arc(px + ox, py + oy, r, 0, 7); ctx.fill(); }
       } else if (ch === 'X') {
         ctx.fillStyle = '#9b7653'; ctx.fillRect(px, py, T, T);
         ctx.strokeStyle = '#4b3020'; ctx.lineWidth = 2.5;
@@ -215,6 +259,12 @@ export class Renderer {
           ctx.beginPath(); ctx.moveTo(px + i * 10, py + T); ctx.lineTo(px + i * 10 + 5, py + 16); ctx.lineTo(px + i * 10 + 10, py + T); ctx.fill();
         }
         ctx.fillStyle = '#9aa4ad'; ctx.fillRect(px, py + T - 4, T, 4);
+      } else if (ch === 'v') {
+        ctx.fillStyle = '#d7dde3';
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.moveTo(px + i * 10, py); ctx.lineTo(px + i * 10 + 5, py + 24); ctx.lineTo(px + i * 10 + 10, py); ctx.fill();
+        }
+        ctx.fillStyle = '#9aa4ad'; ctx.fillRect(px, py, T, 4);
       } else if (ch === '~') {
         const top = world.tile(x, y - 1) !== '~';
         ctx.fillStyle = th.acid;
@@ -233,9 +283,9 @@ export class Renderer {
         ctx.fillStyle = '#8f5f3a';
         ctx.beginPath(); ctx.arc(px + 20 + Math.sin(x * 3) * 10, py + 12 - b * 8, 4 * (1 - b) + 1, 0, 7); ctx.fill();
       } else if (ch >= 'a' && ch <= 'd' && this.plateIdx(ch) >= 0) {
-        const idx = this.plateIdx(ch);
+        const idx = this.level.plates.findIndex(p => p.id === ch);
         const pressed = snap.p[idx];
-        const col = PLATE_COLS[idx];
+        const col = this.doorCol(this.level.plates[idx].door);
         ctx.fillStyle = '#555'; ctx.fillRect(px + 2, py + T - 6, T - 4, 6);
         ctx.fillStyle = col; ctx.fillRect(px + 5, py + T - (pressed ? 9 : 14), T - 10, pressed ? 3 : 8);
       } else if (ch === 'W') {
@@ -256,7 +306,7 @@ export class Renderer {
         const a = this.doorAmt[x + ',' + y] ?? (open ? 1 : 0);
         const na = a + ((open ? 1 : 0) - a) * Math.min(1, dt * 8);
         this.doorAmt[x + ',' + y] = na;
-        const col = PLATE_COLS[this.plateIdx(ch)];
+        const col = this.doorCol(ch);
         const hgt = T * (1 - na);
         if (hgt > 1) {
           ctx.fillStyle = '#6d6f78'; ctx.fillRect(px + 6, py, T - 12, hgt);
@@ -334,6 +384,18 @@ export class Renderer {
       ctx.fillStyle = '#4d8c2a'; ctx.fillRect(-1, -16, 3, 5);
       ctx.restore();
     });
+    // poids des boutons lourds
+    ctx.font = '900 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    L.plates.forEach((p, i) => {
+      if (p.weight < 2) return;
+      const cells = this.plateCells[i];
+      if (!cells || !cells.length) return;
+      const x = (cells[0][0] + cells[cells.length - 1][0] + 1) / 2 * T, y = cells[0][1] * T + 6;
+      const load = snap.p[i] ? p.weight : null;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; roundRect(ctx, x - 17, y - 11, 34, 20, 8); ctx.fill();
+      ctx.fillStyle = load ? '#2e7d32' : '#5a3a1e';
+      ctx.fillText('⚖️' + p.weight, x, y);
+    });
     // panneau d'arrivée
     const ex = L.exit.x, ey = L.exit.y;
     ctx.fillStyle = '#5b4632'; ctx.fillRect(ex - 2, ey - 70, 4, 70);
@@ -341,6 +403,18 @@ export class Renderer {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
       ctx.fillStyle = (i + j) % 2 ? '#222' : '#fff'; ctx.fillRect(ex + 2 + i * 9, ey - 70 + j * 9, 9, 9);
     }
+  }
+
+  drawMover(m, x, y) {
+    if (!m) return;
+    const ctx = this.ctx, l = x - m.hw, t = y - m.hh, w = m.hw * 2, h = m.hh * 2;
+    // rail indiquant le trajet
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
+    ctx.beginPath(); ctx.moveTo(m.x0, m.y0); ctx.lineTo(m.x1, m.y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#8d6e63'; roundRect(ctx, l, t, w, h, 6); ctx.fill();
+    ctx.fillStyle = '#ffca28'; ctx.fillRect(l + 4, t + 3, w - 8, 5);
+    ctx.fillStyle = '#5d4037';
+    for (let bx = l + 12; bx < l + w - 6; bx += 22) { ctx.beginPath(); ctx.arc(bx, t + h - 7, 3, 0, 7); ctx.fill(); }
   }
 
   drawCrate(x, y) {
@@ -352,7 +426,7 @@ export class Renderer {
     ctx.moveTo(x + S - 3, y - S + 3); ctx.lineTo(x - S + 3, y + S - 3); ctx.stroke();
   }
 
-  drawHippo(h, col, mine) {
+  drawHippo(h, col, mine, hat) {
     const ctx = this.ctx;
     const charging = h.charging, c = h.charge;
     ctx.save();
@@ -410,6 +484,7 @@ export class Renderer {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(16, -8, 4, 0, 7); ctx.fill();
       ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(17.2, -8, 2, 0, 7); ctx.fill();
     }
+    drawHatSide(ctx, hat);
     ctx.restore();
 
     // flèche de visée pendant la charge
@@ -442,13 +517,36 @@ export class Renderer {
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     ctx.strokeText(name, h.x, h.y - 30);
-    ctx.fillStyle = p ? COLORS[p.color] : '#fff';
+    ctx.fillStyle = colorOf(roster, h.id);
     ctx.fillText(name, h.x, h.y - 30);
     // jauge de gaz
     const w = 34, g = h.gas / GAS_MAX;
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(h.x - w / 2, h.y - 28, w, 5);
     ctx.fillStyle = g > 0.35 ? '#9be15d' : '#ff9b3d';
     ctx.fillRect(h.x - w / 2, h.y - 28, w * g, 5);
+  }
+
+  // Flèches au bord de l'écran vers les copains hors champ
+  drawOffscreen(hippos, roster, myId, z) {
+    const ctx = this.ctx, m = 34;
+    for (const h of hippos) {
+      if (h.dead || h.id === myId) continue;
+      const sx = (h.x - this.cam.x) * z + this.w / 2, sy = (h.y - this.cam.y) * z + this.h / 2;
+      if (sx > -10 && sx < this.w + 10 && sy > -10 && sy < this.h + 10) continue;
+      const cx = this.w / 2, cy = this.h / 2, dx = sx - cx, dy = sy - cy;
+      const k = Math.min((cx - m) / Math.abs(dx || 1e-6), (cy - m) / Math.abs(dy || 1e-6));
+      const ex = cx + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx);
+      const col = colorOf(roster, h.id);
+      ctx.save(); ctx.translate(ex, ey);
+      ctx.fillStyle = col; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(15, -8); ctx.lineTo(15, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      const p = roster.find(p => p.id === h.id);
+      ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#3b2412'; ctx.fillText((p ? p.name : '?').slice(0, 2).toUpperCase(), ex, ey + 1);
+    }
   }
 
   drawParticles(dt) {
@@ -484,10 +582,7 @@ export function unpackHippo(a) {
     aimX: a[9] / 100, aimY: a[10] / 100, squash: a[11] / 100,
   };
 }
-export function colorOf(roster, id) {
-  const p = roster.find(p => p.id === id);
-  return COLORS[p ? p.color : 0];
-}
+export { colorOf };
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function blob(ctx, x, y, r) {
   ctx.beginPath();
