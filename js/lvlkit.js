@@ -1,5 +1,5 @@
 // Outils pour dessiner les niveaux de plateformes.
-import { T } from './level.js?v=9';
+import { T } from './level.js?v=10';
 
 export function builder(W, H) {
   const g = [];

@@ -2,10 +2,10 @@
 // les autres lui envoient leurs commandes et reçoivent l'état du jeu.
 // Si l'hôte s'en va, un autre joueur reprend la partie (migration d'hôte) :
 // il garde son propre identifiant PeerJS et les autres s'y reconnectent.
-import { TURN_CREDENTIALS_URL, EXTRA_ICE } from './turn.js?v=9';
+import { TURN_CREDENTIALS_URL, EXTRA_ICE } from './turn.js?v=10';
 
 const PREFIX = 'petopotames-v1-';
-export const VERSION = 9;   // à incrémenter à chaque mise à jour (avec les ?v= des imports et version.json)
+export const VERSION = 10;   // à incrémenter à chaque mise à jour (avec les ?v= des imports et version.json)
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export function randomCode() {
@@ -31,7 +31,8 @@ const BASE_ICE = [
 ];
 let extraIce = Array.isArray(EXTRA_ICE) ? EXTRA_ICE : [];
 // Relais TURN configuré dans turn.js : on récupère ses identifiants au démarrage (3 s max)
-export const netReady = !TURN_CREDENTIALS_URL || typeof fetch === 'undefined' ? Promise.resolve() : Promise.race([
+const LOCAL = typeof location !== 'undefined' && new URLSearchParams(location.search).has('peerhost');   // tests sur serveur local
+export const netReady = !TURN_CREDENTIALS_URL || LOCAL || typeof fetch === 'undefined' ? Promise.resolve() : Promise.race([
   fetch(TURN_CREDENTIALS_URL).then(r => r.json()).then(list => { if (Array.isArray(list)) extraIce = [...extraIce, ...list]; }),
   new Promise(r => setTimeout(r, 3000)),
 ]).catch(e => console.warn('Relais TURN indisponible', e));

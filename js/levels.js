@@ -1,12 +1,12 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
-import { T, buildLevel1 } from './level.js?v=9';
-import { buildRiver } from './river/sim.js?v=9';
-import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=9';
+import { T, buildLevel1 } from './level.js?v=10';
+import { buildRiver } from './river/sim.js?v=10';
+import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=10';
 
-import { builder, c, torches } from './lvlkit.js?v=9';
-import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=9';
-import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=9';
+import { builder, c, torches } from './lvlkit.js?v=10';
+import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=10';
+import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=10';
 
 // ---------------------------------------------------------------- Niveau 2
 export function buildLevel2() {

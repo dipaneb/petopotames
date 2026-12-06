@@ -1,14 +1,14 @@
-import { T } from './level.js?v=9';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=9';
-import { RiverSim } from './river/sim.js?v=9';
-import { RiverRenderer } from './river/render.js?v=9';
-import { Sim, MOD_IDS } from './sim.js?v=9';
-import { Renderer, unpackHippo } from './render.js?v=9';
-import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=9';
-import { Controls } from './input.js?v=9';
-import { Sfx, FART_STYLES } from './audio.js?v=9';
-import { Host, Client, VERSION, netReady } from './net.js?v=9';
-import { Tips } from './tips.js?v=9';
+import { T } from './level.js?v=10';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=10';
+import { RiverSim } from './river/sim.js?v=10';
+import { RiverRenderer } from './river/render.js?v=10';
+import { Sim, MOD_IDS } from './sim.js?v=10';
+import { Renderer, unpackHippo } from './render.js?v=10';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=10';
+import { Controls } from './input.js?v=10';
+import { Sfx, FART_STYLES } from './audio.js?v=10';
+import { Host, Client, VERSION, netReady } from './net.js?v=10';
+import { Tips } from './tips.js?v=10';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();

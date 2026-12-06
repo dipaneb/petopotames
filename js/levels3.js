@@ -4,9 +4,9 @@
 // bears (ours qui dorment : pas de bruit !), caisses à ballon { balloon: true }
 // Réglages de niveau : zones (lune / envers / eau), rise (lave qui monte), wind (vent qui tourne),
 // noRegen (pas de recharge au sol), rope (hippos attachés)
-import { T } from './level.js?v=9';
-import { builder, c } from './lvlkit.js?v=9';
-import { base, sign } from './levels2.js?v=9';
+import { T } from './level.js?v=10';
+import { builder, c } from './lvlkit.js?v=10';
+import { base, sign } from './levels2.js?v=10';
 
 const pot = (x, y, kind) => ({ ...c(x, y), kind });
 const bear = (x, y, range = 9) => ({ ...c(x, y), range: range * T });
