@@ -116,8 +116,10 @@ export function act(s, h, a) {
   return h;
 }
 
-function actions({ doubles = true, waits = false, swim = false, triples = false, puff = false }) {
+function actions({ doubles = true, waits = false, swim = false, triples = false, puff = false, runs = false }) {
   const out = [['walk', -1, 0.12], ['walk', 1, 0.12], ['walk', -1, 0.35], ['walk', 1, 0.35], ['walk', -1, 1], ['walk', 1, 1]];
+  // blocs friables : on ne peut pas s'arrêter dessus, il faut courir d'une traite
+  if (runs) out.push(['walk', 1, 2.5], ['walk', 1, 4.5], ['walk', -1, 2.5]);
   if (waits) out.push(['wait', 0.7], ['wait', 1.5], ['wait', 3]);
   if (swim) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const d of [0.5, 1.2]) out.push(['swim', ax, ay, d]);
   for (const [ax, ay] of AIMS) for (const hold of HOLDS) out.push(['fart', ax, ay, hold]);
@@ -185,7 +187,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(`${i} ${L.name}: mur ${a.win ? 'OK' : 'BLOQUÉ'}, fin ${b.win ? 'OK' : 'BLOQUÉ'} (caisse : voir tests/mechanics) (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
       continue;
     }
-    const r = solve(i, { maxNodes: +(process.env.NODES || 1500), waits: !!((L.movers && L.movers.length) || L.chilis || L.crates.some(c => c.balloon)), swim: !!(L.zones && L.zones.some(z => z.kind === 'water')), triples: !!L.goldBeans, puff: L.crates.some(c => c.balloon) });
+    const r = solve(i, { maxNodes: +(process.env.NODES || 1500), waits: !!((L.movers && L.movers.length) || L.chilis || L.crates.some(c => c.balloon) || L.enemies || L.blink || L.cannons || L.chase), swim: !!(L.zones && L.zones.some(z => z.kind === 'water')), triples: !!L.goldBeans, puff: L.crates.some(c => c.balloon), runs: L.tiles.some(r => r.includes('Q')) });
     console.log(`${i} ${L.name}: ${r.win ? 'OK en ' + r.path.length + ' actions' : 'BLOQUÉ — le plus loin : ' + farthest(r)} (${r.visited} situations, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   }
 }

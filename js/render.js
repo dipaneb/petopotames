@@ -1,7 +1,7 @@
 // Rendu Canvas 2D. Dessine un "instantané" (snapshot) du jeu.
-import { T } from './level.js?v=10';
-import { R, CRATE_H, GAS_MAX, GOLD_MAX, SIZES, SIZE_IDS } from './sim.js?v=10';
-import { COLORS, colorOf, hatOf, drawHatSide } from './skins.js?v=10';
+import { T } from './level.js?v=11';
+import { R, CRATE_H, GAS_MAX, GOLD_MAX, SIZES, SIZE_IDS, ropeLen } from './sim.js?v=11';
+import { COLORS, colorOf, hatOf, drawHatSide } from './skins.js?v=11';
 
 const THEMES = {
   meadow: { sky: ['#7fd3ff', '#d9f4ff'], cloud: 'rgba(255,255,255,0.85)', hill: 'rgba(150, 210, 140, 0.55)',
@@ -145,12 +145,33 @@ export class Renderer {
     } else if (e.t === 'chaos') {
       const txt = { mini: '🎲 Mini !', mega: '🎲 MÉGA !', ballon: '🎲 Ballon !', fire: '🎲 Prouts de feu !', flip: '🎲 À l\'envers !' }[e.k];
       this.texts.push({ x: e.x, y: e.y - 36, txt, life: 1.6, age: 0, s: 20 });
+    } else if (e.t === 'boing') {
+      this.texts.push({ x: e.x, y: e.y - 20, txt: 'BOING !', life: 0.8, age: 0, s: 18 });
+    } else if (e.t === 'stomp') {
+      for (let i = 0; i < 12; i++) {
+        const a = rnd(Math.PI, Math.PI * 2), sp = rnd(80, 220);
+        this.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(2, 5), gr: 0, life: 0.6, age: 0, col: [255, 255, 255], kind: 'spark' });
+      }
+      this.texts.push({ x: e.x, y: e.y - 26, txt: 'SPLATCH !', life: 1, age: 0, s: 20 });
+      this.shake = Math.max(this.shake, 6);
+    } else if (e.t === 'stun') {
+      this.texts.push({ x: e.x, y: e.y - 30, txt: '💫 Assommé !', life: 1, age: 0, s: 15 });
+    } else if (e.t === 'ring') {
+      for (let i = 0; i < 14; i++) {
+        const a = rnd(0, Math.PI * 2), sp = rnd(80, 220);
+        this.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(2, 5), gr: 0, life: 0.6, age: 0, col: [255, 220, 60], kind: 'spark' });
+      }
+      this.texts.push({ x: e.x, y: e.y - 26, txt: 'ZIOUM !', life: 0.8, age: 0, s: 18 });
+    } else if (e.t === 'fall') {
+      for (let i = 0; i < 8; i++) {
+        this.parts.push({ x: e.x + rnd(-15, 15), y: e.y + rnd(-10, 10), vx: rnd(-80, 80), vy: rnd(0, 120), r: rnd(4, 8), gr: 0, life: 1, age: 0, col: [205, 160, 100], kind: 'rock' });
+      }
     } else if (e.t === 'windturn') {
       this.texts.push({ x: this.cam.x, y: this.cam.y - 120, txt: e.s > 0 ? '🌬️ Le vent tourne →' : '← Le vent tourne 🌬️', life: 1.5, age: 0, s: 20 });
     }
     if (e.t === 'die' && e.why) {
       const t = this.texts[this.texts.length - 1];
-      if (t && t.txt === 'Aïe !') t.txt = { drown: 'Glouglou…', lava: 'Ça brûle !', bear: 'Sauve qui peut !', pop: 'Aïe !' }[e.why] || 'Aïe !';
+      if (t && t.txt === 'Aïe !') t.txt = { drown: 'Glouglou…', lava: 'Ça brûle !', bear: 'Sauve qui peut !', pop: 'Aïe !', enemy: 'Mordu !', shot: 'Touché !', chase: 'Écrabouillé !' }[e.why] || 'Aïe !';
     }
   }
 
@@ -210,6 +231,9 @@ export class Renderer {
     if (snap.mv) for (let i = 0; i < snap.mv.length; i++) this.drawMover(L.movers[i], snap.mv[i][0], snap.mv[i][1]);
     this.drawSigns(view);
     this.drawItems(snap, world);
+    this.drawRings(snap);
+    this.drawCannons();
+    this.drawEnemies(snap);
     this.drawBears(snap);
     this.drawClouds(snap);
     for (const c of snap.c) this.drawCrate(c[0], c[1], c[2]);
@@ -218,6 +242,8 @@ export class Renderer {
     const sorted = [...hippos].sort((a, b) => (a.id === myId) - (b.id === myId));
     for (const h of sorted) if (!h.dead) this.drawHippo(h, colorOf(roster, h.id), h.id === myId, hatOf(roster, h.id));
     this.drawZones(view, true);
+    if (snap.sh) for (const [x, y] of snap.sh) this.drawShot(x, y);
+    if (snap.cs !== undefined) this.drawChase(snap.cs, view);
     if (snap.la !== undefined) this.drawLava(snap.la, view);
     this.drawParticles(dt);
     for (const h of hippos) if (!h.dead) this.drawLabel(h, roster, h.id === myId);
@@ -225,6 +251,7 @@ export class Renderer {
     this.drawOffscreen(hippos, roster, myId, z);
     if (snap.wd) this.drawWind(snap.wd);
     if (snap.la !== undefined) this.drawLavaWarn(snap.la, z);
+    if (snap.cs !== undefined) this.drawChaseWarn(snap.cs, z);
     return { me, hippos };
   }
 
@@ -269,10 +296,51 @@ export class Renderer {
     const tx0 = Math.max(0, Math.floor(v.x0 / T)), tx1 = Math.min(L.w - 1, Math.floor(v.x1 / T));
     const ty0 = Math.max(0, Math.floor(v.y0 / T)), ty1 = Math.min(L.h - 1, Math.floor(v.y1 / T));
     const th = this.th;
-    const solid = (x, y) => { const c = world.tile(x, y); return c === '#' || c === 'X' || c === 'W' || c === 'I' || c === 'Y'; };
+    const solid = (x, y) => { const c = world.tile(x, y); return c === '#' || c === 'X' || c === 'W' || c === 'I' || c === 'Y' || c === 'Q'; };
+    const shaking = new Set((snap.cr || []).filter(c => c[1]).map(c => c[0]));
+    const bk = snap.bk || [0, 0];
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       const ch = world.tile(x, y);
-      const px = x * T, py = y * T;
+      let px = x * T, py = y * T;
+      if (ch === 'K') {
+        // pics caoutchouc : bloc violet tout en bosses souples
+        ctx.fillStyle = '#7a3fb0'; roundRect(ctx, px + 2, py + 2, T - 4, T - 4, 8); ctx.fill();
+        ctx.fillStyle = '#c792ff';
+        const wob = Math.sin(this.time * 6 + x + y) * 1.5;
+        for (const [ox, oy] of [[10, 0], [30, 0], [10, T], [30, T], [0, 10], [0, 30], [T, 10], [T, 30]]) {
+          ctx.beginPath(); ctx.arc(px + ox, py + oy, 6 + wob, 0, 7); ctx.fill();
+        }
+        ctx.fillStyle = '#f2e4ff'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('≋', px + T / 2, py + T / 2);
+        continue;
+      }
+      if (ch === 'Q') {
+        // bloc qui s'effondre (il tremble avant de tomber)
+        if (shaking.has(y * L.w + x)) { px += Math.sin(this.time * 70 + x) * 3; }
+        ctx.fillStyle = '#d6a96b'; ctx.fillRect(px + 1, py + 1, T - 2, T - 2);
+        ctx.fillStyle = '#b8864a'; ctx.fillRect(px + 1, py + T - 8, T - 2, 7);
+        ctx.strokeStyle = '#7d5530'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px + 8, py + 4); ctx.lineTo(px + 16, py + 18); ctx.lineTo(px + 12, py + 30);
+        ctx.moveTo(px + 30, py + 6); ctx.lineTo(px + 24, py + 20); ctx.lineTo(px + 32, py + 34); ctx.stroke();
+        continue;
+      }
+      if (ch === 'R' || ch === 'U') {
+        // blocs rouges / bleus : un seul solide à la fois (ils clignotent avant de changer)
+        const on = (ch === 'R') === (bk[0] === 0);
+        const col = ch === 'R' ? '#e0413a' : '#3a7be0';
+        const blink = bk[1] && Math.sin(this.time * 30) > 0;
+        if (on) {
+          ctx.globalAlpha = blink ? 0.45 : 1;
+          ctx.fillStyle = col; ctx.fillRect(px + 1, py + 1, T - 2, T - 2);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(px + 4, py + 4, T - 8, 6);
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 2, T - 4, T - 4);
+        } else {
+          ctx.strokeStyle = col; ctx.lineWidth = blink ? 4 : 2; ctx.setLineDash([6, 5]);
+          ctx.strokeRect(px + 4, py + 4, T - 8, T - 8); ctx.setLineDash([]);
+        }
+        continue;
+      }
       if (ch === '#') {
         ctx.fillStyle = th.dirt; ctx.fillRect(px, py, T + 0.5, T + 0.5);
         ctx.fillStyle = th.dirt2;
@@ -539,14 +607,125 @@ export class Renderer {
   }
 
   drawRope(hippos) {
-    const ctx = this.ctx, live = hippos.filter(h => !h.dead);
+    const ctx = this.ctx, live = hippos.filter(h => !h.dead).sort((a, b) => a.x - b.x);
+    const len = ropeLen(live.length);
     ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     for (let i = 0; i + 1 < live.length; i++) {
       const a = live[i], b = live[i + 1], d = Math.hypot(b.x - a.x, b.y - a.y);
-      const sag = Math.max(0, 210 - d) * 0.5;
+      const sag = Math.max(0, len - d) * 0.5;
       ctx.beginPath(); ctx.moveTo(a.x, a.y);
       ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + sag, b.x, b.y); ctx.stroke();
     }
+  }
+
+  drawRings(snap) {
+    if (!snap.rg) return;
+    const ctx = this.ctx;
+    (this.level.rings || []).forEach((r, i) => {
+      const on = snap.rg[i];
+      const k = 1 + Math.sin(this.time * 6 + i) * 0.08;
+      ctx.save(); ctx.translate(r.x, r.y); ctx.scale(k, k);
+      ctx.globalAlpha = on ? 1 : 0.25;
+      ctx.strokeStyle = 'rgba(255,220,60,0.4)'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(0, 0, 18, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#ffc61a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 18, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#fff6c0'; ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('↑', 0, 1);
+      ctx.restore();
+    });
+  }
+
+  drawCannons() {
+    const ctx = this.ctx;
+    for (const k of this.level.cannons || []) {
+      ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(Math.atan2(k.dy, k.dx));
+      ctx.fillStyle = '#2f2f36'; roundRect(ctx, -14, -13, 36, 26, 6); ctx.fill();
+      ctx.fillStyle = '#4a4a55'; ctx.fillRect(14, -16, 10, 32);
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(24, 0, 9, 0, 7); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#5b4632'; ctx.beginPath(); ctx.arc(k.x, k.y, 14, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd23c'; ctx.font = '900 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☠', k.x, k.y + 1);
+    }
+  }
+  drawShot(x, y) {
+    const ctx = this.ctx;
+    ctx.fillStyle = '#1d1d22'; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 3.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff5a1f'; ctx.beginPath(); ctx.arc(x, y - 13, 3 + Math.sin(this.time * 30) * 1.5, 0, 7); ctx.fill();
+  }
+
+  drawEnemies(snap) {
+    if (!snap.en) return;
+    const ctx = this.ctx;
+    (this.level.enemies || []).forEach((e, i) => {
+      const [x, y, stun, dir] = snap.en[i] || [e.x, e.y, 0, 1];
+      ctx.save(); ctx.translate(x, y);
+      if (e.kind === 'beetle') {
+        // bousier : carapace violette, pattes qui gigotent ; assommé = sur le dos
+        if (stun) ctx.scale(1, -1);
+        ctx.scale(dir || 1, 1);
+        const leg = stun ? Math.sin(this.time * 30) * 4 : Math.sin(this.time * 18) * 4;
+        ctx.strokeStyle = '#2a1830'; ctx.lineWidth = 3;
+        for (const lx of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(lx, 6); ctx.lineTo(lx + leg * (lx ? Math.sign(lx) : 1), 17); ctx.stroke(); }
+        ctx.fillStyle = '#5b2a86'; ctx.beginPath(); ctx.ellipse(0, 0, 19, 14, 0, Math.PI, 0); ctx.lineTo(19, 6); ctx.lineTo(-19, 6); ctx.fill();
+        ctx.fillStyle = '#8a4fc0'; ctx.beginPath(); ctx.ellipse(-4, -6, 8, 4, -0.3, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2a1830'; ctx.beginPath(); ctx.arc(16, 0, 7, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(18, -2, 2.5, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#2a1830'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(20, -4); ctx.quadraticCurveTo(28, -14, 24, -18); ctx.stroke();
+      } else {
+        // guêpe : rayée jaune et noir, ailes qui battent ; assommée = elle tourne sur place
+        ctx.scale(dir || 1, 1);
+        if (stun) ctx.rotate(Math.sin(this.time * 8) * 0.6);
+        const wing = stun ? 0.3 : Math.abs(Math.sin(this.time * 40));
+        ctx.fillStyle = 'rgba(220,240,255,0.8)';
+        ctx.beginPath(); ctx.ellipse(-2, -12, 7, 12 * wing + 3, -0.4, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(5, -12, 6, 10 * wing + 3, 0.3, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffcc1a'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 10, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#1d1d1d'; ctx.fillRect(-7, -9, 4, 18); ctx.fillRect(1, -10, 4, 20);
+        ctx.beginPath(); ctx.moveTo(-15, 0); ctx.lineTo(-23, 2); ctx.lineTo(-15, 4); ctx.fill();
+        ctx.beginPath(); ctx.arc(13, -1, 6, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(15, -3, 2.2, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+      if (stun) {
+        ctx.font = '900 14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (let k = 0; k < 3; k++) {
+          const a = this.time * 5 + k * 2.1;
+          ctx.fillText('⭐', x + Math.cos(a) * 16, y - 24 + Math.sin(a) * 5);
+        }
+      }
+    });
+  }
+
+  // La grosse boule de bouse qui roule derrière l'équipe
+  drawChase(cs, v) {
+    if (cs < v.x0 - 400) return;
+    const ctx = this.ctx, R0 = 170, rot = cs / R0;
+    const y0 = Math.floor(v.y0 / (R0 * 1.6)) * R0 * 1.6;
+    for (let y = y0; y < v.y1 + R0; y += R0 * 1.6) {
+      ctx.save(); ctx.translate(cs - R0 + 20, y); ctx.rotate(rot + y * 0.01);
+      ctx.fillStyle = '#5a3b1c'; ctx.beginPath(); ctx.arc(0, 0, R0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6e4a25';
+      for (let k = 0; k < 7; k++) { ctx.beginPath(); ctx.arc(Math.cos(k * 0.9) * R0 * 0.6, Math.sin(k * 1.7) * R0 * 0.6, 22 + (k % 3) * 8, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#3f2810';
+      for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(Math.cos(k * 1.3 + 1) * R0 * 0.75, Math.sin(k * 1.3 + 1) * R0 * 0.75, 10, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.fillStyle = '#5a3b1c'; ctx.fillRect(v.x0 - 50, v.y0 - 50, Math.max(0, cs - R0 - v.x0 + 60), v.y1 - v.y0 + 100);
+    // mouches
+    ctx.fillStyle = '#111';
+    for (let k = 0; k < 6; k++) ctx.fillRect(cs + 10 + Math.sin(this.time * 7 + k * 2) * 25, v.y0 + ((k * 137 + this.time * 40) % (v.y1 - v.y0)), 3, 3);
+  }
+  drawChaseWarn(cs, z) {
+    const sx = (cs - this.cam.x) * z + this.w / 2;
+    if (sx > 0 || sx < -500) return;
+    const a = 0.55 * (1 + sx / 500);
+    const ctx = this.ctx, g = ctx.createLinearGradient(0, 0, 80, 0);
+    g.addColorStop(0, `rgba(120,70,20,${a})`); g.addColorStop(1, 'rgba(120,70,20,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 80, this.h);
+    ctx.font = '900 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = `rgba(255,240,200,${Math.min(1, a * 2)})`; ctx.fillText('💩 La boule arrive ! →', 12, this.h - 70);
   }
 
   drawSigns(v) {

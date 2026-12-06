@@ -1,5 +1,5 @@
 // Outils pour dessiner les niveaux de plateformes.
-import { T } from './level.js?v=10';
+import { T } from './level.js?v=11';
 
 export function builder(W, H) {
   const g = [];
@@ -28,3 +28,11 @@ export const torches = tiles => {
   tiles.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'F') out.push(c(x, y)); }));
   return out;
 };
+
+// Ennemis
+// Bousier qui patrouille sur le sol de la rangée `row`, entre les cases x0 et x1
+export const beetle = (x0, x1, row, speed = 70) => ({ kind: 'beetle', x: x0 * T + T / 2, y: row * T - 16, x0: x0 * T + T / 2, x1: x1 * T + T / 2, speed });
+// Guêpe qui vole autour de la case (x, y) : ax / ay = amplitude en cases
+export const wasp = (x, y, ax = 0, ay = 2, period = 4, ph = 0) => ({ kind: 'wasp', ...c(x, y), ax: ax * T, ay: ay * T, period, ph });
+// Canon posé dans la case (x, y) qui tire dans la direction (dx, dy)
+export const cannon = (x, y, dx, dy, period = 2.5, phase = 0, speed = 260) => ({ ...c(x, y), dx, dy, period, phase, speed });

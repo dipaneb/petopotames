@@ -15,7 +15,7 @@ const walk = (s, ax, secs, id = 'p0') => { const h = s.hippos.find(h => h.id ===
 const P = h => `x=${(h.x / T).toFixed(1)} y=${(h.y / T).toFixed(1)}`;
 
 test('24 niveaux d\'aventure + 4 rivières, tous bien formés', () => {
-  assert.equal(RIVER_START, 24);
+  assert.equal(RIVER_START, 28);
   assert.equal(LEVEL_NAMES.length, LEVELS.length);
   for (let i = 0; i < RIVER_START; i++) {
     const L = LEVELS[i]();

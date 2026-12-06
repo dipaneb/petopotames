@@ -35,6 +35,15 @@ export const TIPS = {
   noregen: '⛽ Ici, le sol ne recharge PAS ta jauge : seuls les 🫘 haricots la remplissent. Économise !',
   rope: '🔗 Vous êtes attachés ! Celui qui est au sol retient les autres : avancez ensemble.',
   lava: '🌋 La lave monte ! Grimpe vite. Chaque drapeau atteint la met en pause un petit moment.',
+  chase: '💩 La grosse boule de bouse roule derrière vous ! Avancez sans traîner : chaque drapeau la met en pause.',
+  // Ennemis et pièges
+  beetle: '🪲 Un bousier ! Le toucher = Aïe. Retombe-lui DESSUS pour l\'écraser, ou pète-lui dessus pour l\'assommer 💫',
+  wasp: '🐝 Une guêpe ! Attends qu\'elle s\'écarte, saute-lui dessus… ou un prout l\'assomme quelques secondes 💫',
+  cannon: '💣 Canon ! Ses boulets font mal : saute par-dessus, retombe dessus, ou pète dessus pour les détruire.',
+  bumper: '🟣 Pics caoutchouc : ils ne tuent pas, mais BOING, ils te renvoient (impossible de s\'y poser) !',
+  crumble: '🟫 Blocs friables : ils tombent juste après qu\'on a marché dessus (et reviennent plus tard). Ne t\'arrête pas !',
+  blink: '🔴🔵 Blocs rouges et bleus : un seul des deux est solide à la fois. Ils clignotent juste avant d\'échanger !',
+  ring: '⭕ Anneau turbo : passe dedans pour être relancé vers le haut (et récupérer du gaz) !',
   // Modificateurs
   mod_moon: '🎲 Modificateur Gravité lune : tout le monde flotte !',
   mod_mini: '🎲 Modificateur Tous mini : vous passez les grilles, mais vous êtes légers.',
@@ -126,5 +135,23 @@ export class Tips {
     if (snap.wd && !mods.includes('wind')) this.want('wind');
     if (snap.rp && !mods.includes('rope')) this.want('rope');
     if (snap.la !== undefined) this.want('lava');
+    if (snap.cs !== undefined) this.want('chase');
+    if (snap.en) (level.enemies || []).forEach((e, i) => { const p = snap.en[i]; if (p && Math.hypot(p[0] - me.x, p[1] - me.y) < 330) this.want(e.kind); });
+    if (snap.sh && snap.sh.some(p => Math.hypot(p[0] - me.x, p[1] - me.y) < 400)) this.want('cannon');
+    if ((level.cannons || []).some(k => near(me, k, 380))) this.want('cannon');
+    if ((level.rings || []).some(r => near(me, r, 300))) this.want('ring');
+    // Pièges posés dans le décor, autour de moi
+    if (level.tiles) {
+      const tx = Math.floor(me.x / T), ty = Math.floor(me.y / T);
+      for (let y = Math.max(0, ty - 4); y <= Math.min(level.h - 1, ty + 4); y++) {
+        const row = level.tiles[y];
+        for (let x = Math.max(0, tx - 6); x <= Math.min(level.w - 1, tx + 6); x++) {
+          const ch = row[x];
+          if (ch === 'K') this.want('bumper');
+          else if (ch === 'Q') this.want('crumble');
+          else if (ch === 'R' || ch === 'U') this.want('blink');
+        }
+      }
+    }
   }
 }

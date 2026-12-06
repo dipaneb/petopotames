@@ -20,7 +20,7 @@ const host = await open('hôte', { viewport: { width: 1280, height: 720 } });
 const pc = await open('pc', { viewport: { width: 1024, height: 640 } });
 const phone = await open('tel', { ...devices['iPhone 13 landscape'] });
 await host.goto(BASE + '?' + Q);
-assert(await host.inputValue('#level-pick') === '24', 'La Descente est le jeu par défaut');
+assert(await host.inputValue('#level-pick') === '28', 'La Descente est le jeu par défaut');
 await host.fill('#name', 'Bob');
 await host.click('#btn-host');
 await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById('lobby-code').textContent));

@@ -56,7 +56,13 @@ Vue de dessus : chacun sur sa bouée, on descend une rivière en course.
 21. **Chut ! L'Ours Dort** 🐻 : niveau discrétion, chaque prout fait du bruit.
 22. **La Tempête** 🌬️ : vent qui tourne toutes les 8 s, pas de recharge au sol.
 23. **Les Inséparables** 🔗 : toute l'équipe est attachée par une corde.
-24. **La Lave qui Monte** 🌋 : grimpe plus vite que la lave ! Si tu tombes, tu reviens sur un copain.
+24. **La Lave qui Monte** 🌋 : grimpe plus vite que la lave, sur des plateformes étroites ! Si tu tombes, tu reviens sur un copain.
+25. **Les Bousiers** 🪲 : bousiers et guêpes, piliers étroits au-dessus des pics, couloir à plafond piquant.
+26. **Le Rythme** 🔴🔵 : blocs rouges / bleus qui s'échangent en rythme, tunnel caoutchouc, anneaux turbo au-dessus du vide.
+27. **Le Pont qui S'effondre** 💣 : ponts de blocs friables au-dessus de l'acide, cheminée sous les boulets, piliers sous un plafond à pics.
+28. **La Boule de Bouse** 💩 : une énorme boule roule derrière l'équipe, avec tout le reste en chemin.
+
+Des bousiers (niveau 5), des guêpes et un tronc caoutchouc (niveau 12) et un canon (niveau 14) ont aussi été ajoutés.
 
 Le niveau se choisit dans le salon (par l'hôte) ou dans le menu en cours de partie. Après une victoire, l'hôte peut passer au niveau suivant.
 Chaque bouton a sa couleur, la même que sa porte. Les flèches au bord de l'écran montrent où sont les copains hors champ.
@@ -103,7 +109,12 @@ Si on lâche la direction juste avant PROUT (moins de 0,15 s), la visée est gar
 - **Zones** : lune 🌙 (gravité faible), envers 🙃 (gravité inversée), eau 🫧 (on nage, jauge d'air).
 - **Caisses à ballon** 🎈 : souffle sur le ballon pour le gonfler, la caisse monte puis redescend en se dégonflant.
 - **Ours** 🐻 : les prouts font du bruit (plus il est gros et proche, plus c'est fort). Trop de bruit : GRAOU, retour au checkpoint.
-- **Vent** 🌬️, **pas de recharge au sol** ⛽, **corde** 🔗, **lave qui monte** 🌋.
+- **Vent** 🌬️, **pas de recharge au sol** ⛽, **corde** 🔗 (attachée de gauche à droite, plus longue à 3 ou 4), **lave qui monte** 🌋.
+- **Ennemis** : 🪲 bousiers (patrouillent), 🐝 guêpes (volent), 💣 canons. Les toucher = retour au checkpoint.
+  Leur **retomber dessus** les écrase (et on rebondit), un **prout** les assomme quelques secondes et détruit les boulets.
+- **Pics caoutchouc** 🟣 (renvoient sans tuer), **blocs friables** 🟫 (tombent après ton passage, reviennent 4 s plus tard),
+  **blocs rouges / bleus** 🔴🔵 (un seul solide à la fois, ils clignotent avant d'échanger), **anneaux turbo** ⭕ (relancent vers le haut + gaz),
+  **boule de bouse** 💩 (roule derrière l'équipe ; chaque drapeau la met en pause).
 - **Dangers** : pics et acide. On réapparaît au dernier **checkpoint**, qui est partagé par l'équipe.
 - **Melons dorés** à collecter (3).
 - **Arrivée** : tous les hippos doivent être dans le bain de boue en même temps. L'écran de fin affiche les stats et le « Champion du prout ».

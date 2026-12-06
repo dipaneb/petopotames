@@ -1,6 +1,6 @@
 // Simulation physique du jeu (tourne chez l'hôte, et en solo).
 // Aucun accès au DOM : testable sous Node.
-import { T } from './level.js?v=10';
+import { T } from './level.js?v=11';
 
 export const R = 17;            // rayon d'un hippo normal
 export const CRATE_H = 19;      // demi-taille d'une caisse
@@ -24,9 +24,14 @@ const LIFT_V = 190;             // vitesse de montée max d'un ballon
 const ROPE = 210;               // longueur de la corde (niveau « attachés »)
 const AIR_TIME = 10;            // secondes sous l'eau avant de manquer d'air
 const FIRE_TIME = 10;
-const AIM_GRACE = 0.15;         // on lâche la direction juste avant PROUT : la visée est gardée un court instant           // piment : prouts de feu pendant 10 s
+const AIM_GRACE = 0.15;         // on lâche la direction juste avant PROUT : la visée est gardée un court instant
+const BUMP_V = 640;             // pics caoutchouc : on est repoussé à cette vitesse
+const CRUMBLE_T = 0.45;         // bloc qui s'effondre : secondes avant de tomber
+const CRUMBLE_BACK = 4;         // … et avant de revenir
+const STOMP_V = 640;            // rebond quand on écrase un ennemi
+const RING_V = 900;             // anneau turbo : propulsion vers le haut
 const SUB = 3;
-export { COLORS } from './skins.js?v=10';
+export { COLORS } from './skins.js?v=11';
 
 // Tailles : rayon, poids sur les boutons, masse (pour les chocs et le souffle)
 export const SIZES = {
@@ -69,6 +74,14 @@ export class Sim {
       grounded: false, support: null, w: 1, m: 1.3, gdir: 1, balloon: !!c.balloon, bal: 0,
     }));
     this.clouds = [];
+    this.crumble = {};        // index de case -> { s: secondes avant de tomber } ou { back: secondes avant de revenir }
+    this.blinkPh = 0; this.blinkWarn = 0;
+    this.enemies = (L.enemies || []).map(e => ({ ...e, ex: e.x, ey: e.y, dir: e.dir || 1, stun: 0 }));
+    this.cannons = (L.cannons || []).map(k => ({ ...k, t: k.phase || 0 }));
+    this.shots = [];
+    this.rings = (L.rings || []).map(r => ({ x: r.x, y: r.y, t: 0 }));
+    this.chase = L.chase ? L.chase.x : null;
+    this.chasePause = L.chase ? (L.chase.pause ?? 3) : 0;
     this.lava = L.rise ? L.rise.y : null;
     this.lavaPause = L.rise ? (L.rise.pause ?? 4) : 0;
     this.wind = 0; this.windWarn = 0;
@@ -156,7 +169,8 @@ export class Sim {
 
   // Niveau de la lave : on réapparaît sur le copain le plus haut
   placeOnTeammate(h) {
-    const mates = this.liveHippos().filter(o => o !== h && o.y < this.lava - 3 * T).sort((a, b) => a.y - b.y);
+    const safe = o => this.lava !== null ? o.y < this.lava - 3 * T : o.x > this.chase + 5 * T;
+    const mates = this.liveHippos().filter(o => o !== h && o.groundedPrev && safe(o)).sort((a, b) => this.lava !== null ? a.y - b.y : b.x - a.x);
     for (const m of mates) {
       for (const [dx, dy] of [[0, -2.2 * T], [-T, -T], [T, -T], [0, -3 * T]]) {
         if (this.fits(m.x + dx, m.y + dy, h.r)) { h.x = m.x + dx; h.y = m.y + dy; return true; }
@@ -204,6 +218,7 @@ export class Sim {
     s.events = [];
     s.grid = level.tiles.map(r => r.split(''));
     for (const i of s.broken) s.grid[Math.floor(i / level.w)][i % level.w] = '.';
+    for (const [i, c] of Object.entries(s.crumble || {})) if (c.back !== undefined) s.grid[Math.floor(i / level.w)][i % level.w] = '.';
     return s;
   }
 
@@ -215,7 +230,9 @@ export class Sim {
     return this.grid[y][x];
   }
   isSolidCh(ch) {
-    if (ch === '#' || ch === 'X' || ch === 'W' || ch === 'I' || ch === 'M' || ch === 'Y' || ch === 'G') return true;
+    if (ch === '#' || ch === 'X' || ch === 'W' || ch === 'I' || ch === 'M' || ch === 'Y' || ch === 'G' || ch === 'K' || ch === 'Q') return true;
+    if (ch === 'R') return this.blinkPh === 0;      // blocs rouges / bleus : un seul des deux est solide à la fois
+    if (ch === 'U') return this.blinkPh === 1;
     const d = this.doors[ch];
     return d ? !d.open : false;
   }
@@ -249,6 +266,7 @@ export class Sim {
     this.tick++;
     this.time += dt;
     this.updateWind(dt);
+    this.updateBlink(dt);
     for (const h of this.hippos) this.controlHippo(h, dt);
     this.placeMovers(this.time, dt);
     // Ceux qui sont posés sur une plateforme mobile bougent avec elle
@@ -310,7 +328,7 @@ export class Sim {
       h.dead -= dt;
       if (h.dead <= 0) {
         this.placeAtCheckpoint(h);
-        if (L.rise) this.placeOnTeammate(h);
+        if (L.rise || L.chase) this.placeOnTeammate(h);
         this.events.push({ t: 'spawn', id: h.id });
       }
       return;
@@ -439,6 +457,14 @@ export class Sim {
       // Le souffle gonfle les ballons des caisses
       if (b.balloon) b.bal = Math.min(2, b.bal + (0.6 + 0.8 * c) * Math.min(1, fall * 2));
     }
+    // Le souffle assomme les ennemis et détruit les boulets
+    for (const e of this.enemies) {
+      if (Math.hypot(e.ex - bx, e.ey - by) < rad + 14) {
+        if (!(e.stun > 0)) this.events.push({ t: 'stun', x: Math.round(e.ex), y: Math.round(e.ey) });
+        e.stun = Math.max(e.stun, 2.5 + 2.5 * c);
+      }
+    }
+    for (const sh of this.shots) if (!sh.dead && Math.hypot(sh.x - bx, sh.y - by) < rad + 10) { sh.dead = true; this.events.push({ t: 'pop', x: sh.x, y: sh.y }); }
     // Murs fissurés
     if (c >= 0.55) this.breakAround(bx, by, rad, 'X');
     // Prout de feu (piment) : allume les nuages de gaz
@@ -512,15 +538,104 @@ export class Sim {
     if (P - u < dt && P - u >= 0) this.events.push({ t: 'windturn', s: -s });
   }
 
+  // Blocs rouges / bleus : ils s'échangent toutes les `period` secondes (avec un clignotement avant)
+  updateBlink(dt) {
+    const B = this.level.blink;
+    if (!B) return;
+    const t = this.time + (B.phase || 0), ph = Math.floor(t / B.period) % 2;
+    this.blinkWarn = B.period - (t % B.period) < 0.7 ? 1 : 0;
+    if (ph !== this.blinkPh) {
+      this.blinkPh = ph;
+      this.events.push({ t: 'blink', ph });
+      // Un bloc qui apparaît sur quelqu'un le pousse dehors (vers le haut)
+      for (const h of this.liveHippos()) {
+        for (let i = 0; i < 4 && !this.fits(h.x, h.y, h.r - 3); i++) h.y -= T / 2;
+      }
+    }
+  }
+
+  updateCrumble(dt) {
+    for (const [k, c] of Object.entries(this.crumble)) {
+      const tx = k % this.level.w, ty = Math.floor(k / this.level.w);
+      if (c.s !== undefined) {
+        if ((c.s -= dt) <= 0) {
+          this.grid[ty][tx] = '.';
+          this.crumble[k] = { back: CRUMBLE_BACK };
+          this.events.push({ t: 'fall', x: tx * T + T / 2, y: ty * T + T / 2 });
+        }
+      } else if ((c.back -= dt) <= 0) {
+        // il revient quand plus personne n'est dedans
+        const busy = this.bodies().some(b => {
+          const hs = b.kind === 'hippo' ? b.r : CRATE_H;
+          return b.x + hs > tx * T && b.x - hs < tx * T + T && b.y + hs > ty * T && b.y - hs < ty * T + T;
+        });
+        if (busy) c.back = 0.3;
+        else { this.grid[ty][tx] = 'Q'; delete this.crumble[k]; }
+      }
+    }
+  }
+
+  // Ennemis : bousiers qui patrouillent, guêpes qui volent, boulets de canon.
+  // Les toucher = retour au checkpoint. Leur sauter dessus les écrase (et on rebondit),
+  // un prout les assomme quelques secondes.
+  updateEnemies(dt) {
+    for (const e of this.enemies) {
+      if (e.stun > 0) { e.stun -= dt; continue; }
+      if (e.kind === 'beetle') {
+        e.ex += e.dir * (e.speed ?? 70) * dt;
+        if (e.ex > e.x1) { e.ex = e.x1; e.dir = -1; } else if (e.ex < e.x0) { e.ex = e.x0; e.dir = 1; }
+      } else {
+        const w = 2 * Math.PI / (e.period || 4), t = this.time * w + (e.ph || 0);
+        const nx = e.x + (e.ax || 0) * Math.sin(t), ny = e.y + (e.ay || 0) * Math.sin(2 * t);
+        e.dir = nx >= e.ex ? 1 : -1;
+        e.ex = nx; e.ey = ny;
+      }
+    }
+    for (const k of this.cannons) {
+      if ((k.t += dt) >= k.period) {
+        k.t -= k.period;
+        const sp = k.speed || 260;
+        this.shots.push({ x: k.x + k.dx * 26, y: k.y + k.dy * 26, vx: k.dx * sp, vy: k.dy * sp, age: 0 });
+        this.events.push({ t: 'cannon', x: k.x, y: k.y });
+      }
+    }
+    for (const sh of this.shots) {
+      sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.age += dt;
+      if (sh.age > 12 || this.isSolidCh(this.tileAt(Math.floor(sh.x / T), Math.floor(sh.y / T)))) sh.dead = true;
+    }
+    this.shots = this.shots.filter(sh => !sh.dead);
+    // Contacts avec les hippos
+    const foes = [...this.enemies.filter(e => !(e.stun > 0)).map(e => ({ o: e, x: e.ex, y: e.ey, r: e.kind === 'wasp' ? 14 : 16 })),
+      ...this.shots.map(sh => ({ o: sh, x: sh.x, y: sh.y, r: 12, shot: true }))];
+    for (const h of this.liveHippos()) {
+      const gd = h.gdir || 1;
+      for (const f of foes) {
+        if (f.o.dead || f.o.stun > 0) continue;
+        if (Math.hypot(h.x - f.x, h.y - f.y) > h.r + f.r - 3) continue;
+        // On lui retombe dessus : écrasé !
+        if ((f.y - h.y) * gd > f.r * 0.4 && (h.vy * gd > 60 || h.puff > 0.2)) {
+          if (f.shot) f.o.dead = true; else f.o.stun = 6;
+          h.vy = -STOMP_V * gd;
+          this.events.push({ t: 'stomp', id: h.id, x: Math.round(f.x), y: Math.round(f.y) });
+          this.noise(f.x, f.y, 0.3);
+        } else { this.kill(h, f.shot ? 'shot' : 'enemy'); break; }
+      }
+    }
+  }
+
+  // Corde : on attache les hippos de gauche à droite (jamais en croisant), et elle s'allonge
+  // quand on est plus nombreux (à 4, c'était beaucoup trop serré)
+  ropeLen(n) { return ropeLen(n); }
   applyRope() {
-    const hs = this.liveHippos();
+    const hs = this.liveHippos().sort((a, b) => a.x - b.x);
+    const L = ropeLen(hs.length);
     for (let i = 0; i + 1 < hs.length; i++) {
       const a = hs[i], b = hs[i + 1];
       const ex = b.x - a.x, ey = b.y - a.y, d = Math.hypot(ex, ey);
-      if (d <= ROPE) continue;
+      if (d <= L) continue;
       const nx = ex / d, ny = ey / d;
       const ma = a.m * (a.groundedPrev ? 3 : 1), mb = b.m * (b.groundedPrev ? 3 : 1);
-      const corr = d - ROPE;
+      const corr = d - L;
       a.x += nx * corr * mb / (ma + mb); a.y += ny * corr * mb / (ma + mb);
       b.x -= nx * corr * ma / (ma + mb); b.y -= ny * corr * ma / (ma + mb);
       const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
@@ -560,6 +675,18 @@ export class Sim {
       const pen = r - d;
       h.x += nx * pen; h.y += ny * pen;
       if (vn < 0) { h.vx -= nx * vn; h.vy -= ny * vn; }
+      if (ch === 'K') {
+        // Pics caoutchouc : BOING, on est renvoyé (comme les crocos de la rivière : ça ne tue pas)
+        const out = h.vx * nx + h.vy * ny;
+        if (out < BUMP_V) { h.vx += nx * (BUMP_V - out); h.vy += ny * (BUMP_V - out); }
+        if (!(h.boingT > this.time - 0.2)) { this.events.push({ t: 'boing', id: h.id, x: Math.round(cx), y: Math.round(cy) }); this.noise(cx, cy, 0.2); }
+        h.boingT = this.time;
+        continue;
+      }
+      if (ch === 'Q' && ny * gd < -0.6) {
+        const k = ty * this.level.w + tx;
+        if (!this.crumble[k]) { this.crumble[k] = { s: CRUMBLE_T }; this.events.push({ t: 'crack', x: left + T / 2, y: top }); }
+      }
       if (ny * gd < -0.6) {
         h.grounded = true; h.support = 'ground';
         if (ch === 'I') h.ice = true;
@@ -709,10 +836,23 @@ export class Sim {
         this.lava = Math.max(L.rise.top ?? 0, this.lava - sp * dt);
       }
     }
+    // La grosse boule qui roule derrière vous
+    if (L.chase) {
+      const live = this.liveHippos();
+      if (this.chasePause > 0) this.chasePause -= dt;
+      else {
+        const back = live.length ? Math.min(...live.map(h => h.x)) : this.chase;
+        const sp = L.chase.speed * (back - this.chase > 14 * T ? 2.5 : 1);
+        this.chase = Math.min(L.chase.end ?? Infinity, this.chase + sp * dt);
+      }
+    }
+    this.updateCrumble(dt);
+    this.updateEnemies(dt);
     // Dangers et zones
     for (const h of this.liveHippos()) {
       if (h.y > L.h * T + 200 || h.y < -400) { this.kill(h); continue; }
       if (this.lava !== null && h.y + h.r > this.lava + 8) { this.kill(h, 'lava'); continue; }
+      if (this.chase !== null && h.x - h.r < this.chase) { this.kill(h, 'chase'); continue; }
       h.mud = false;
       const r = h.r;
       const x0 = Math.floor((h.x - r + 4) / T), x1 = Math.floor((h.x + r - 4) / T);
@@ -753,6 +893,15 @@ export class Sim {
           this.events.push({ t: 'potion', id: h.id, k: p.kind, x: p.x, y: p.y });
         }
       }
+      for (const rg of this.rings) {
+        if (rg.t <= 0 && near(rg, 18)) {
+          rg.t = 1.2;
+          const gd = h.gdir || 1;
+          if (h.vy * gd > -RING_V) h.vy = -RING_V * gd;
+          h.gas = Math.min(h.gold ? GOLD_MAX : GAS_MAX, h.gas + 35);
+          this.events.push({ t: 'ring', id: h.id, x: rg.x, y: rg.y });
+        }
+      }
       for (const m of this.melons) {
         if (!m.taken && near(m, 16)) {
           m.taken = true; h.stats.melons++;
@@ -763,6 +912,7 @@ export class Sim {
         if (i > this.cp && Math.abs(h.x - cp.x) < 40 && Math.abs(h.y - cp.y) < 60) {
           this.cp = i;
           if (L.rise) this.lavaPause = Math.max(this.lavaPause, 3);
+          if (L.chase) this.chasePause = Math.max(this.chasePause, 3);
           this.events.push({ t: 'cp', id: h.id, x: cp.x, y: cp.y });
         }
       });
@@ -772,6 +922,12 @@ export class Sim {
       this.lava = Math.max(this.lava, L.checkpoints[this.cp].y + 7 * T);
       this.lavaPause = 3;
     }
+    // Boule : si toute l'équipe est tombée, elle recule derrière le checkpoint
+    if (L.chase && this.hippos.length && this.hippos.every(h => h.dead)) {
+      this.chase = Math.min(this.chase, L.checkpoints[this.cp].x - 9 * T);
+      this.chasePause = 3;
+    }
+    for (const r of this.rings) if (r.t > 0) r.t -= dt;
     for (const b of this.beans) if (b.t > 0) b.t -= dt;
     for (const b of this.chilis) if (b.t > 0) b.t -= dt;
     for (const b of this.potions) if (b.t > 0) b.t -= dt;
@@ -909,12 +1065,20 @@ export class Sim {
     if (this.lava !== null) s.la = Math.round(this.lava);
     if (this.windCfg) s.wd = [Math.round(this.wind * 100), this.windWarn];
     if (this.ropeOn) s.rp = 1;
+    if (this.level.blink) s.bk = [this.blinkPh, this.blinkWarn];
+    const cr = Object.entries(this.crumble);
+    if (cr.length) s.cr = cr.map(([k, c]) => [+k, c.s !== undefined ? 1 : 0]);
+    if (this.enemies.length) s.en = this.enemies.map(e => [Math.round(e.ex), Math.round(e.ey), e.stun > 0 ? 1 : 0, e.dir]);
+    if (this.shots.length) s.sh = this.shots.map(sh => [Math.round(sh.x), Math.round(sh.y)]);
+    if (this.rings.length) s.rg = this.rings.map(r => r.t > 0 ? 0 : 1);
+    if (this.chase !== null) s.cs = Math.round(this.chase);
     const md = Object.keys(this.mods);
     if (md.length) s.md = md;
     return s;
   }
 }
 
+export function ropeLen(n) { return ROPE + 45 * Math.max(0, n - 2); }
 function resolveVel(a, b, nx, ny, ma, mb) {
   // n pointe de a vers b
   const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;

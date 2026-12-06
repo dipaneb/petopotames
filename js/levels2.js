@@ -1,8 +1,8 @@
 // Niveaux 5 à 14 de L'Aventure.
 // Tuiles en plus : 'M' champignon (rebond)   'I' glace (ça glisse)
 // Plateformes mobiles : b.mover(...)
-import { T } from './level.js?v=10';
-import { builder, c, torches } from './lvlkit.js?v=10';
+import { T } from './level.js?v=11';
+import { builder, c, torches, beetle, wasp, cannon } from './lvlkit.js?v=11';
 
 export const base = (b, o) => {
   const tiles = b.done();
@@ -36,12 +36,15 @@ export function buildLevel5() {
     checkpoints: [c(3, 20), c(28, 9), c(59, 17), c(70, 20)],
     beans: [c(17, 12), c(44, 9), c(60, 17), c(75, 20)],
     melons: [c(23, 6), c(80, 9), c(89, 11)],
+    enemies: [beetle(71, 79, 21, 90), beetle(90, 98, 21, 120)],
     signs: [
       sign(5, 16, '🍄 Champignon = BOING !'),
       sign(5, 17, 'Maintiens ↓ pour ne pas rebondir'),
       sign(16, 10, 'Du haut de la corniche, prout ↑ !'),
       sign(44, 12, 'De champignon en champignon →'),
       sign(61, 13, 'BOING + gros prout ↑'),
+      sign(72, 15, '🪲 Bousier ! Le toucher = Aïe'),
+      sign(72, 16, 'Saute-lui DESSUS (ou pète-lui dessus)'),
       sign(102, 17, '🏁 Tous dans la boue !'),
     ],
   });
@@ -296,6 +299,7 @@ export function buildLevel12() {
   for (const [x, top] of [[18, 17], [26, 15], [34, 18], [43, 14], [52, 17], [60, 13], [70, 16], [79, 12], [88, 15], [97, 17]]) {
     b.fill(x, top, x + 1, 20, '#');
   }
+  b.fill(52, 17, 53, 17, 'K');             // tronc caoutchouc : impossible de s'y poser
   b.fill(38, 3, 48, 6, '#');
   b.fill(38, 7, 48, 7, 'v');               // pics au plafond
   b.fill(65, 3, 75, 5, '#');
@@ -308,8 +312,12 @@ export function buildLevel12() {
     checkpoints: [c(3, 20), c(43, 13), c(79, 11), c(107, 20)],
     beans: [c(22, 13), c(30, 12), c(39, 11), c(48, 11), c(56, 12), c(65, 10), c(75, 11), c(84, 10), c(93, 12), c(101, 14)],
     melons: [c(43, 9), c(70, 9), c(97, 11)],
+    enemies: [wasp(30, 12, 0, 2, 3), wasp(65, 11, 0, 2, 3.4, 1), wasp(92, 11, 0, 2.2, 2.8, 2)],
     signs: [
       sign(6, 16, '🌲 Saute de tronc en tronc'),
+      sign(22, 8, '🐝 Guêpe : attends qu\'elle s\'écarte'),
+      sign(22, 9, 'ou pète-lui dessus pour l\'assommer'),
+      sign(48, 10, '🟣 Caoutchouc : BOING, pas d\'escale !'),
       sign(6, 17, 'Les haricots en l\'air = re-gaz !'),
       sign(113, 17, '🏁 Tous dans la boue !'),
     ],
@@ -391,6 +399,7 @@ export function buildLevel14() {
     melons: [c(28, 8), c(71, 11), c(105, 4)],
     crates: [c(47, 15)],
     plates: [{ id: 'a', door: 'A', weight: 1, latch: true }],
+    cannons: [cannon(136, 18, -1, 0, 2.6)],
     signs: [
       sign(6, 18, '🏆 Le Grand Final !'),
       sign(6, 19, 'Tout ce que tu as appris…'),
@@ -398,6 +407,7 @@ export function buildLevel14() {
       sign(72, 15, '💨 Ventilos au-dessus de la lave'),
       sign(97, 10, '🚧 Plateformes mobiles'),
       sign(112, 4, '🔥 Torche : le grand saut →'),
+      sign(112, 3, '💣 Gare au canon : pète sur le boulet !'),
       sign(143, 16, '🏁 Tous dans la boue !'),
     ],
   });

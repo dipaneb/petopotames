@@ -260,7 +260,7 @@ test('lave qui monte : elle monte, tue, et on réapparaît sur un copain', () =>
   const s = mk(L24, 2);
   const [a, b] = s.hippos;
   const l0 = s.lava;
-  run(s, 8);
+  run(s, 5);
   assert.ok(s.lava < l0 - 100, 'monte');
   tp(a, 20, 30); a.gas = GAS_MAX;
   s.lava = b.y - 5; run(s, 0.1);

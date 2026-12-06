@@ -4,9 +4,9 @@
 // bears (ours qui dorment : pas de bruit !), caisses à ballon { balloon: true }
 // Réglages de niveau : zones (lune / envers / eau), rise (lave qui monte), wind (vent qui tourne),
 // noRegen (pas de recharge au sol), rope (hippos attachés)
-import { T } from './level.js?v=10';
-import { builder, c } from './lvlkit.js?v=10';
-import { base, sign } from './levels2.js?v=10';
+import { T } from './level.js?v=11';
+import { builder, c } from './lvlkit.js?v=11';
+import { base, sign } from './levels2.js?v=11';
 
 const pot = (x, y, kind) => ({ ...c(x, y), kind });
 const bear = (x, y, range = 9) => ({ ...c(x, y), range: range * T });
@@ -341,13 +341,14 @@ export function buildLevel24() {
   b.fill(0, 0, 39, 2, '#');
   b.fill(1, 87, 38, 89, '#');
   const beans = [], cps = [c(5, 86)];
-  // Plateformes en zigzag (traversables par le dessous) + quelques surprises
+  // Plateformes étroites (6 cases) qui zigzaguent : gauche, milieu, droite, milieu…
+  const spots = [[3, 8], [17, 22], [31, 36], [17, 22]];
   for (let y = 83, i = 0; y >= 11; y -= 4, i++) {
-    const left = i % 2 === 0, x0 = left ? 3 : 20, x1 = left ? 19 : 36;
+    const [x0, x1] = spots[i % 4];
     const solid = y === 63 || y === 43 || y === 23;
     b.fill(x0, y, x1, y, solid ? '#' : '=');
-    if (solid) cps.push(c(left ? 6 : 33, y - 1));
-    if (i % 3 === 1) beans.push(c(left ? 16 : 23, y - 1));
+    if (solid) cps.push(c(x0 + 2, y - 1));
+    if (i % 3 === 1) beans.push(c(x0 + 3, y - 1));
   }
   b.set(4, 51, 'M');                   // champignon : grand saut
   // Arrivée tout en haut
@@ -355,7 +356,7 @@ export function buildLevel24() {
   b.fill(12, 7, 27, 7, 'E');
   return base(b, {
     name: 'La Lave qui Monte', theme: 'volcano',
-    rise: { y: H * T + 80, speed: 40, pause: 4, top: 9 * T },
+    rise: { y: H * T + 80, speed: 62, pause: 3, top: 9 * T },
     spawn: c(5, 86), exit: { x: 19.5 * T, y: 6 * T },
     checkpoints: cps,
     beans,

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pétopotames</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦛</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -109,6 +109,16 @@
       <li>🐻 <b>Ours</b> : chaque prout fait du bruit. Barre pleine = l'ours se réveille !</li>
       <li>🌬️ <b>Vent tournant</b> : il change de sens régulièrement (regarde la girouette). Parfois le sol ne recharge pas : seuls les haricots remplissent.</li>
       <li>🔗 <b>Corde</b> : les hippos sont attachés. 🌋 <b>Lave qui monte</b> : grimpe ! Les drapeaux la mettent en pause.</li>
+    </ul>
+
+    <h3>🪲 Ennemis et pièges</h3>
+    <ul>
+      <li>🪲 <b>Bousiers</b> (ils patrouillent) et 🐝 <b>guêpes</b> (elles volent) : les toucher = retour au drapeau.
+        <b>Retombe-leur dessus</b> pour les écraser (et rebondir), ou <b>pète-leur dessus</b> pour les assommer 💫 quelques secondes.</li>
+      <li>💣 <b>Canons</b> : les boulets se détruisent d'un prout, ou en leur retombant dessus.</li>
+      <li>🔺 <b>Pics</b> classiques : ils tuent. 🟣 <b>Pics caoutchouc</b> : ils ne tuent pas mais te renvoient (BOING), impossible de s'y poser.</li>
+      <li>🟫 <b>Blocs friables</b> : ils tombent juste après ton passage. 🔴🔵 <b>Blocs rouges / bleus</b> : un seul des deux est solide, ils s'échangent en rythme (ils clignotent avant).</li>
+      <li>⭕ <b>Anneaux turbo</b> : relancent vers le haut et redonnent du gaz. 💩 <b>La boule de bouse</b> roule derrière vous : ne traînez pas !</li>
     </ul>
 
     <h3>🎲 Modificateurs</h3>
@@ -243,6 +253,6 @@
 <div id="toast"></div>
 
 <script src="js/vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=10"></script>
+<script type="module" src="js/main.js?v=11"></script>
 </body>
 </html>

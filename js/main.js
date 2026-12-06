@@ -1,14 +1,14 @@
-import { T } from './level.js?v=10';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=10';
-import { RiverSim } from './river/sim.js?v=10';
-import { RiverRenderer } from './river/render.js?v=10';
-import { Sim, MOD_IDS } from './sim.js?v=10';
-import { Renderer, unpackHippo } from './render.js?v=10';
-import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=10';
-import { Controls } from './input.js?v=10';
-import { Sfx, FART_STYLES } from './audio.js?v=10';
-import { Host, Client, VERSION, netReady } from './net.js?v=10';
-import { Tips } from './tips.js?v=10';
+import { T } from './level.js?v=11';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=11';
+import { RiverSim } from './river/sim.js?v=11';
+import { RiverRenderer } from './river/render.js?v=11';
+import { Sim, MOD_IDS } from './sim.js?v=11';
+import { Renderer, unpackHippo } from './render.js?v=11';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=11';
+import { Controls } from './input.js?v=11';
+import { Sfx, FART_STYLES } from './audio.js?v=11';
+import { Host, Client, VERSION, netReady } from './net.js?v=11';
+import { Tips } from './tips.js?v=11';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -104,8 +104,13 @@ class World {
     }
     this.nBroken = s.x.length;
     this.doors = s.d;
+    this.gone = new Set((s.cr || []).filter(c => !c[1]).map(c => c[0]));   // blocs effondrés
   }
-  tile(x, y) { return (x < 0 || y < 0 || x >= level.w || y >= level.h) ? '#' : this.grid[y][x]; }
+  tile(x, y) {
+    if (x < 0 || y < 0 || x >= level.w || y >= level.h) return '#';
+    const ch = this.grid[y][x];
+    return ch === 'Q' && this.gone && this.gone.has(y * level.w + x) ? '.' : ch;
+  }
   doorOpen(ch) { return !!this.doors[this.doorIdx[ch]]; }
 }
 
@@ -227,9 +232,9 @@ $('name').value = localStorage.getItem('ptp-name') || '';
 $('level-pick').innerHTML = levelOptions();
 $('lobby-level').innerHTML = levelOptions();
 $('m-level').innerHTML = levelOptions();
-const savedPick = localStorage.getItem('ptp-pick');
+const savedPick = localStorage.getItem('ptp-pick2');
 $('level-pick').value = savedPick !== null && LEVELS[+savedPick] ? savedPick : String(RIVER_START);
-$('level-pick').onchange = () => localStorage.setItem('ptp-pick', $('level-pick').value);
+$('level-pick').onchange = () => localStorage.setItem('ptp-pick2', $('level-pick').value);
 $('name').addEventListener('change', () => { myName(); sendPrefs(); });
 const qs = new URLSearchParams(location.search);
 if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }
@@ -377,7 +382,7 @@ $('btn-start').onclick = () => {
 };
 $('lobby-level').onchange = () => {
   G.pick = +$('lobby-level').value;
-  localStorage.setItem('ptp-pick', String(G.pick));
+  localStorage.setItem('ptp-pick2', String(G.pick));
   $('level-pick').value = String(G.pick);
   broadcastRoster();
 };
@@ -615,6 +620,12 @@ function playEvent(e) {
     case 'windturn': sfx.whoosh(); break;
     case 'chaos': sfx.potion('n'); break;
     case 'goldback': sfx.bubble(); break;
+    case 'stomp': sfx.spring(); break;
+    case 'stun': sfx.bubble(); break;
+    case 'ring': sfx.gold(); break;
+    case 'crack': sfx.noiseHit(0.12, 2500, 0.12); break;
+    case 'cannon': sfx.noiseHit(0.3, 300, 0.3); break;
+    case 'blink': sfx.tone('square', e.ph ? 520 : 390, e.ph ? 520 : 390, 0.08, 0.08); break;
   }
 }
 

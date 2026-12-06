@@ -1,12 +1,13 @@
 // Niveaux 2 à 4 + registre de tous les niveaux.
 // Tuiles en plus du niveau 1 :  'W' ventilo (souffle vers le haut)   'F' torche (prout x1.7 !)
-import { T, buildLevel1 } from './level.js?v=10';
-import { buildRiver } from './river/sim.js?v=10';
-import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=10';
+import { T, buildLevel1 } from './level.js?v=11';
+import { buildRiver } from './river/sim.js?v=11';
+import { buildIce, buildJungle, buildDam } from './river/tracks.js?v=11';
 
-import { builder, c, torches } from './lvlkit.js?v=10';
-import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=10';
-import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=10';
+import { builder, c, torches } from './lvlkit.js?v=11';
+import { buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24 } from './levels3.js?v=11';
+import { buildLevel5, buildLevel6, buildLevel7, buildLevel8, buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14 } from './levels2.js?v=11';
+import { buildLevel25, buildLevel26, buildLevel27, buildLevel28 } from './levels4.js?v=11';
 
 // ---------------------------------------------------------------- Niveau 2
 export function buildLevel2() {
@@ -172,7 +173,8 @@ export function buildLevel4() {
 
 const PLATFORM = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7, buildLevel8,
   buildLevel9, buildLevel10, buildLevel11, buildLevel12, buildLevel13, buildLevel14,
-  buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24];
+  buildLevel15, buildLevel16, buildLevel17, buildLevel18, buildLevel19, buildLevel20, buildLevel21, buildLevel22, buildLevel23, buildLevel24,
+  buildLevel25, buildLevel26, buildLevel27, buildLevel28];
 const RIVERS = [buildRiver, buildIce, buildJungle, buildDam];
 export const LEVELS = [...PLATFORM, ...RIVERS].map((f, i) => () => ({ movers: [], vents: [], torches: [], ...f(), index: i }));
 export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '3. La Grotte aux Torches', '4. Le Volcan',
@@ -181,5 +183,6 @@ export const LEVEL_NAMES = ['1. La Grande Traversée', '2. Le Marais Venteux', '
   '13. Les Glaçons Volants ❄️', '14. Le Grand Final du Prout 🏆',
   '15. La Lune Molle 🌙', '16. Le Monde à l\'Envers 🙃', '17. La Plongée 🫧', '18. Les Potions Magiques 🧪', '19. Boum ! 💥',
   '20. Les Ballons 🎈', '21. Chut ! L\'Ours Dort 🐻', '22. La Tempête 🌬️', '23. Les Inséparables 🔗', '24. La Lave qui Monte 🌋',
+  '25. Les Bousiers 🪲', '26. Le Rythme 🔴🔵', '27. Le Pont qui S\'effondre 💣', '28. La Boule de Bouse 💩',
   '1. La Rivière Folle', '2. La Banquise ❄️', '3. La Jungle des Geysers 🌴', '4. Le Grand Barrage 🚧'];
 export const RIVER_START = PLATFORM.length;

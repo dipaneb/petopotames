@@ -2,10 +2,10 @@
 // les autres lui envoient leurs commandes et reçoivent l'état du jeu.
 // Si l'hôte s'en va, un autre joueur reprend la partie (migration d'hôte) :
 // il garde son propre identifiant PeerJS et les autres s'y reconnectent.
-import { TURN_CREDENTIALS_URL, EXTRA_ICE } from './turn.js?v=10';
+import { TURN_CREDENTIALS_URL, EXTRA_ICE } from './turn.js?v=11';
 
 const PREFIX = 'petopotames-v1-';
-export const VERSION = 10;   // à incrémenter à chaque mise à jour (avec les ?v= des imports et version.json)
+export const VERSION = 11;   // à incrémenter à chaque mise à jour (avec les ?v= des imports et version.json)
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
 export function randomCode() {
