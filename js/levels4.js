@@ -3,9 +3,9 @@
 //                  'R' / 'U' blocs rouges / bleus (un seul des deux est solide à la fois, réglage blink)
 // Objets en plus : enemies (bousiers qui patrouillent, guêpes qui volent), cannons (canons à boulets),
 // rings (anneaux turbo), chase (la grosse boule qui roule derrière l'équipe)
-import { T } from './level.js?v=11';
-import { builder, c, beetle, wasp, cannon } from './lvlkit.js?v=11';
-import { base, sign } from './levels2.js?v=11';
+import { T } from './level.js?v=12';
+import { builder, c, beetle, wasp, cannon } from './lvlkit.js?v=12';
+import { base, sign } from './levels2.js?v=12';
 
 // ---------------------------------------------------------------- 25. Les Bousiers
 export function buildLevel25() {

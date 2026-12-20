@@ -157,3 +157,10 @@ button.narrow { flex: 0 0 auto !important; padding-left: 14px; padding-right: 14
 .keys td:first-child { font-weight: 800; }
 #howto .row button { width: auto; }
 @media (max-height: 500px) { #tip { font-size: 14px; padding: 7px 12px; top: 56px; max-width: 72vw; } }
+
+/* Conseil d'installation (iPhone : le plein écran n'existe que pour le jeu installé) */
+.install { position: relative; background: #fff1c9; border: 3px solid #e0a63a; border-radius: 14px; padding: 10px 34px 10px 12px;
+  font-size: 14px; line-height: 1.35; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.install.hidden { display: none; }
+.install-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 13px;
+  box-shadow: none; background: #5a3a1e; color: #fff8e6; border: none; }

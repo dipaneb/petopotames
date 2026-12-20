@@ -1,8 +1,8 @@
 // Niveaux 5 à 14 de L'Aventure.
 // Tuiles en plus : 'M' champignon (rebond)   'I' glace (ça glisse)
 // Plateformes mobiles : b.mover(...)
-import { T } from './level.js?v=11';
-import { builder, c, torches, beetle, wasp, cannon } from './lvlkit.js?v=11';
+import { T } from './level.js?v=12';
+import { builder, c, torches, beetle, wasp, cannon } from './lvlkit.js?v=12';
 
 export const base = (b, o) => {
   const tiles = b.done();

@@ -1,0 +1,17 @@
+{
+  "name": "Pétopotames",
+  "short_name": "Pétopotames",
+  "description": "Des hippos qui se propulsent en pétant. Jusqu'à 4 joueurs !",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#7fd3ff",
+  "theme_color": "#7fd3ff",
+  "lang": "fr",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

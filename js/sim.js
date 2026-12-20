@@ -1,6 +1,6 @@
 // Simulation physique du jeu (tourne chez l'hôte, et en solo).
 // Aucun accès au DOM : testable sous Node.
-import { T } from './level.js?v=11';
+import { T } from './level.js?v=12';
 
 export const R = 17;            // rayon d'un hippo normal
 export const CRATE_H = 19;      // demi-taille d'une caisse
@@ -31,7 +31,7 @@ const CRUMBLE_BACK = 4;         // … et avant de revenir
 const STOMP_V = 640;            // rebond quand on écrase un ennemi
 const RING_V = 900;             // anneau turbo : propulsion vers le haut
 const SUB = 3;
-export { COLORS } from './skins.js?v=11';
+export { COLORS } from './skins.js?v=12';
 
 // Tailles : rayon, poids sur les boutons, masse (pour les chocs et le souffle)
 export const SIZES = {

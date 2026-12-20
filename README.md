@@ -72,6 +72,14 @@ Pour rejouer n'importe quel niveau d'aventure autrement : 🌙 gravité lune, �
 (certains passages deviennent trop petits !), ♾️ gaz infini, 🧊 tout glisse, 🔗 attachés, 🌬️ vent,
 🎲 chaos (toutes les 9 s, un hippo au hasard devient mini, méga, ballon, cracheur de feu ou passe à l'envers).
 
+## Plein écran
+- **Android, PC, iPad** : le jeu passe en plein écran tout seul en cliquant Solo, Créer ou Rejoindre
+  (désactivable dans 🎨 Personnaliser ; bouton ⛶ dans le menu). Sur ordinateur, Échap ouvre toujours le menu
+  (dans Chrome / Edge, maintenir Échap quitte le plein écran).
+- **iPhone** : Safari ne permet pas le plein écran pour un site. Il faut **installer le jeu** :
+  ⬆️ Partager → « Sur l'écran d'accueil », puis le lancer depuis l'icône 🦛 : il s'ouvre sans aucune barre.
+  L'accueil l'explique aux joueurs sur iPhone.
+
 ## Contrôles
 | | Tactile | Clavier | Manette |
 |---|---|---|---|

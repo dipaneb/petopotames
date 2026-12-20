@@ -1,14 +1,14 @@
-import { T } from './level.js?v=11';
-import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=11';
-import { RiverSim } from './river/sim.js?v=11';
-import { RiverRenderer } from './river/render.js?v=11';
-import { Sim, MOD_IDS } from './sim.js?v=11';
-import { Renderer, unpackHippo } from './render.js?v=11';
-import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=11';
-import { Controls } from './input.js?v=11';
-import { Sfx, FART_STYLES } from './audio.js?v=11';
-import { Host, Client, VERSION, netReady } from './net.js?v=11';
-import { Tips } from './tips.js?v=11';
+import { T } from './level.js?v=12';
+import { LEVELS, LEVEL_NAMES, RIVER_START } from './levels.js?v=12';
+import { RiverSim } from './river/sim.js?v=12';
+import { RiverRenderer } from './river/render.js?v=12';
+import { Sim, MOD_IDS } from './sim.js?v=12';
+import { Renderer, unpackHippo } from './render.js?v=12';
+import { COLORS, COLOR_NAMES, HATS } from './skins.js?v=12';
+import { Controls } from './input.js?v=12';
+import { Sfx, FART_STYLES } from './audio.js?v=12';
+import { Host, Client, VERSION, netReady } from './net.js?v=12';
+import { Tips } from './tips.js?v=12';
 
 const $ = id => document.getElementById(id);
 let level = LEVELS[0]();
@@ -27,7 +27,7 @@ const BACKUP_EVERY = 30;   // sauvegarde complète envoyée au successeur toutes
 const HOST_TIMEOUT = 5000; // sans nouvelles de l'hôte pendant 5 s → un autre reprend
 
 // ---------- Préférences du joueur (stockées sur l'appareil)
-const prefs = Object.assign({ color: 0, hat: 'none', snd: 'classic', zoom: 1, lefty: false },
+const prefs = Object.assign({ color: 0, hat: 'none', snd: 'classic', zoom: 1, lefty: false, full: true },
   JSON.parse(localStorage.getItem('ptp-prefs') || '{}'));
 prefs.sample = localStorage.getItem('ptp-sample') || '';
 function savePrefs() {
@@ -249,9 +249,9 @@ if (!qs.get('peerhost') && typeof fetch !== 'undefined') {
   }).catch(() => { /* hors ligne */ });
 }
 
-$('btn-solo').onclick = () => { sfx.unlock(); startSolo(); };
-$('btn-host').onclick = () => { sfx.unlock(); startHost(); };
-$('btn-join').onclick = () => { sfx.unlock(); startJoin(); };
+$('btn-solo').onclick = () => { sfx.unlock(); autoFullscreen(); startSolo(); };
+$('btn-host').onclick = () => { sfx.unlock(); autoFullscreen(); startHost(); };
+$('btn-join').onclick = () => { sfx.unlock(); autoFullscreen(); startJoin(); };
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-join').click(); });
 $('code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
@@ -552,10 +552,7 @@ function beginGame() {
   $('hud-code').classList.toggle('hidden', G.role === 'solo');
   if (G.role !== 'client') loadLevel(G.pick);
   tipLevel = level;
-  if (controls.touchMode) {
-    requestFullscreen();
-    checkOrientation();
-  }
+  if (controls.touchMode) checkOrientation();
   keepAwake();
   renderer.cam.init = false;
 }
@@ -819,7 +816,12 @@ $('m-go').onclick = () => { if (G.role !== 'client' && G.sim) { loadLevel(+$('m-
 $('w-again').onclick = () => restart();
 $('w-next').onclick = () => nextLevel();
 $('w-menu').onclick = () => { $('m-level').value = String(level.index ?? 0); show('menu'); };
-$('m-full').onclick = () => { requestFullscreen(); show(null); };
+$('m-full').onclick = () => {
+  if (!CAN_FS) { show(null); toast('📲 Sur iPhone : Partager ⬆️ puis « Sur l\'écran d\'accueil », et lance le jeu depuis l\'icône.', 7000); return; }
+  if (isFullscreen()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); prefs.full = false; savePrefs(); }
+  else { prefs.full = true; savePrefs(); goFullscreen(); }
+  show(null);
+};
 $('m-quit').onclick = () => leave();
 $('w-quit').onclick = () => leave();
 $('btn-sound').onclick = () => {
@@ -889,6 +891,7 @@ function renderSettings() {
   $('set-vol').value = String(sfx.volume);
   $('set-zoom').value = String(prefs.zoom);
   $('set-lefty').checked = !!prefs.lefty;
+  $('set-full').checked = prefs.full !== false;
   drawPreview($('set-preview'));
 }
 const decodeLen = b64 => Math.floor(b64.length * 3 / 4);
@@ -904,6 +907,7 @@ $('set-vol').oninput = () => { sfx.setVolume(+$('set-vol').value); };
 $('set-vol').onchange = () => { sfx.unlock(); sfx.fart(0.5, 1, { style: prefs.snd, sample: prefs.sample }); };
 $('set-zoom').oninput = () => { prefs.zoom = +$('set-zoom').value; };
 $('set-lefty').onchange = () => { prefs.lefty = $('set-lefty').checked; };
+$('set-full').onchange = () => { prefs.full = $('set-full').checked; if (prefs.full) goFullscreen(); };
 $('set-rec').onclick = async () => {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('set-custom-status').textContent = '❌ Pas de micro accessible sur ce navigateur. Essaie « Importer ».'; return; }
   $('set-rec').disabled = true;
@@ -976,17 +980,40 @@ setInterval(() => {
 }, 50);
 drawPreview($('home-preview'));
 
-// ---------- Mobile : plein écran, orientation, écran allumé
-function requestFullscreen() {
+// ---------- Plein écran, orientation, écran allumé
+// Le navigateur n'accepte le plein écran qu'au moment d'un clic / d'un toucher : on le demande
+// en cliquant Solo / Créer / Rejoindre, puis au premier toucher en jeu si on en était sorti.
+// Sur iPhone, Safari ne le permet pas du tout : seul le jeu installé sur l'écran d'accueil
+// s'affiche sans barre (manifest.webmanifest + apple-mobile-web-app-capable).
+const STANDALONE = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+const CAN_FS = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const IS_IOS = /iPhone|iPod|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFullscreen() {
+  if (!CAN_FS || isFullscreen() || STANDALONE) return;
   const el = document.documentElement;
   const f = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (f && !document.fullscreenElement) {
-    try {
-      const p = f.call(el);
-      if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
-    } catch (e) { /* */ }
-  }
+  try {
+    const p = f.call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(() => {
+      if (controls.touchMode && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+      // Ordinateur : Échap ouvre toujours le menu (le maintenir appuyé quitte le plein écran)
+      if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {});
+    }).catch(() => {});
+  } catch (e) { /* */ }
 }
+function autoFullscreen() { if (prefs.full !== false) goFullscreen(); }
+// Téléphone / tablette : en jeu, un toucher remet le plein écran si le système l'a quitté
+// (sur ordinateur, si on le quitte, c'est voulu : on ne le remet qu'au prochain Solo / Créer / Rejoindre)
+document.addEventListener('pointerdown', e => {
+  if (controls.touchMode && G.phase === 'game' && ui === null && !e.target.closest('button')) autoFullscreen();
+}, { passive: true });
+// iPhone dans Safari : on explique comment installer le jeu (c'est la seule façon d'avoir le plein écran)
+if (IS_IOS && !CAN_FS && !STANDALONE && localStorage.getItem('ptp-install-hide') !== '1') $('install').classList.remove('hidden');
+$('install-x').onclick = () => { $('install').classList.add('hidden'); localStorage.setItem('ptp-install-hide', '1'); };
+if (STANDALONE) $('m-full').classList.add('hidden');
+else if (!CAN_FS) $('m-full').textContent = '📲 Plein écran : installer le jeu';
+if (!CAN_FS) $('set-full-row').classList.add('hidden');
 function checkOrientation() {
   const portrait = window.innerHeight > window.innerWidth;
   $('rotate').classList.toggle('hidden', !(G.phase === 'game' && controls.touchMode && portrait));
